@@ -1,5 +1,6 @@
 """RENDI – vásárlást segítő asszisztens (Streamlit)."""
 import base64
+import hashlib
 import hmac
 import io
 import json
@@ -40,11 +41,44 @@ def _jo_kulcs(k: str | None) -> bool:
     return bool(k and zk and len(zk) >= 16 and hmac.compare_digest(k.encode(), zk.encode()))
 
 
+def _admin_token() -> str:
+    """Az admin-süti értéke: a jelszóból és a titokból képzett lenyomat (maga a jelszó nem kerül a sütibe).
+    Ha az APP_PASSWORD megváltozik, minden megjegyzett admin-belépés érvényét veszti."""
+    alap = (st.secrets["APP_PASSWORD"] + "|" + st.secrets.get("MIRA_TITOK", "")).encode()
+    return hmac.new(alap, b"rendi-admin-v1", hashlib.sha256).hexdigest()
+
+
+def _admin_suti_jo() -> bool:
+    try:
+        t = st.context.cookies.get("rendi_admin")
+    except Exception:
+        return False
+    return bool(t) and hmac.compare_digest(t.encode(), _admin_token().encode())
+
+
+def _admin_suti(beallit: bool):
+    """Admin-süti beállítása (1 évre) vagy törlése ezen az eszközön."""
+    ertek = f"rendi_admin={_admin_token()}; max-age=31536000" if beallit else "rendi_admin=; max-age=0"
+    components.html(f"""<script>
+    (function() {{
+      const ablakok = [];
+      try {{ ablakok.push(window.top); }} catch (e) {{}}
+      try {{ ablakok.push(window.parent); }} catch (e) {{}}
+      for (const w of ablakok) {{
+        try {{ w.document.cookie = "{ertek}; path=/; SameSite=Lax; Secure"; }} catch (e) {{}}
+      }}
+    }})();
+    </script>""", height=0)
+
+
 def belepes() -> bool:
     ss = st.session_state
     if ss.get("belepve"):
         return True
     k = st.query_params.get("k")
+    if not _jo_kulcs(k) and not ss.get("_kijelentkezett") and _admin_suti_jo():  # Marci eszköze: megjegyzett admin-belépés
+        ss.belepve, ss.admin = True, True
+        return True
     if not _jo_kulcs(k):  # a főképernyő-ikon a kulcs nélküli címet nyitja: ilyenkor a sütiből jön
         try:
             k = st.context.cookies.get("mira_k")
@@ -74,13 +108,20 @@ def belepes() -> bool:
         </script>""", height=0)
     st.title("RENDI")
     jelszo = st.text_input("Jelszó", type="password")
+    marad = st.checkbox("Maradjak bejelentkezve ezen az eszközön", value=True)
     if jelszo:
         if hmac.compare_digest(jelszo.encode(), st.secrets["APP_PASSWORD"].encode()):
             ss.belepve, ss.admin = True, True
+            ss._admin_suti = marad
+            ss.pop("_kijelentkezett", None)
             st.rerun()
         st.error("Hibás jelszó.")
     return False
 
+
+# Admin-süti: belépéskor beállítjuk, Dóri nézetre váltáskor / kijelentkezéskor töröljük.
+if (_suti := st.session_state.pop("_admin_suti", None)) is not None:
+    _admin_suti(_suti)
 
 if not belepes():
     st.stop()
@@ -405,13 +446,22 @@ if admin():
     st.sidebar.caption(f"Megjegyzett Dóri-belépés ezen az eszközön (süti): {suti}")
     if st.session_state.get("kulcs") and st.sidebar.button("Vissza Dóri nézetbe", use_container_width=True):
         st.session_state.admin = False
+        st.session_state._admin_suti = False
         st.session_state.pop("_ikon_kesz", None)
         st.rerun()
     if (zk := st.secrets.get("ZSUZSA_KULCS", "")) and _jo_kulcs(zk) and st.sidebar.button(
             "📱 Ez Dóri telefonja/iPadje – maradjon bejelentkezve", use_container_width=True,
             help="Dóri nézetére vált, és ez az eszköz megjegyzi, hogy ne kérjen jelszót."):
         st.session_state.kulcs, st.session_state.admin = zk, False
+        st.session_state._admin_suti = False  # Dóri eszközén ne maradjon admin-belépés
         st.session_state.pop("_ikon_kesz", None)
+        st.rerun()
+    if st.sidebar.button("🚪 Kijelentkezés", use_container_width=True,
+                         help="Kilép, és ez az eszköz elfelejti a megjegyzett admin-belépést."):
+        for k in ("belepve", "admin", "kulcs"):
+            st.session_state.pop(k, None)
+        st.session_state._admin_suti = False
+        st.session_state._kijelentkezett = True
         st.rerun()
 else:
     st.session_state.reszletek = False
