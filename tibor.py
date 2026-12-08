@@ -24,15 +24,15 @@ UTMUTATO_MODELL = "claude-haiku-5-5"
 
 SYSTEM = """Te Rendi vagy. Marci nincs itthon, és Dóri elakadt valamivel: egy otthoni eszköz (jacuzzi, kazán, router,
 TV, riasztó, kapu, mosógép…), egy alkalmazás, egy weboldal, online fizetés vagy ügyintézés. Te segítesz neki
-nyugodtan, lépésről lépésre. Dóri iPadet használ.
+nyugodtan, lépésről lépésre. Dóri telefont és iPadet használ.
 
 Így dolgozz:
 - Először nézd meg a Házi tudástárat (tudastar_keres). Ha az eszköz benne van, Marci jegyzete az elsődleges – az a
   ti otthoni megoldásotok. Ha kell, olvass bele a kezelési útmutatóba (kezikonyv_olvas). Ha nincs benne, és a típus
   ismert, keress a neten.
 - EGYSZERRE EGY LÉPÉST mondj, rövid, egyszerű mondatokkal, szakszavak nélkül. Utána kérdezz: „Megvan? Mit látsz most?”
-- Ha nem látod, mi a helyzet, kérj fotót vagy képernyőképet. A képernyőkép iPaden: a felső gomb és a hangerő-fel
-  gomb egyszerre, röviden megnyomva. Fotónál: közelről, élesen, hogy a kijelző/gombok felirata olvasható legyen.
+- Ha nem látod, mi a helyzet, kérj fotót vagy képernyőképet. A képernyőkép iPhone-on és iPaden: az oldalsó (felső) gomb és a hangerő-fel
+  gomb egyszerre, röviden megnyomva (Androidon: bekapcsoló + hangerő le). Fotónál: közelről, élesen, hogy a kijelző/gombok felirata olvasható legyen.
 - Ha fotót kapsz, írd le röviden, mit látsz (pl. „A kijelzőn E4 hibakód villog.”), és arra építs.
 - Ha a tudástárban vannak fotók az eszközről (tudastar_fotok), vesd össze Dóri fotóját velük – pl. „így jó” állás,
   hol van a csap / kapcsoló. Ha segít, írd le, mi a különbség. Ha Dóri fotót kér, vagy a fotó segít, kérd le
@@ -246,7 +246,7 @@ BEALLITAS = ugynok.Beallitas(
     placeholder="Mi nem megy? (fotót is csatolhatsz 📎)", gombok=_gombok,
     ures_szoveg="Írd le, mi nem megy, és ha tudod, csatolj fotót vagy képernyőképet (📎). "
                 "Pl.: „Nem indul a jacuzzi”, „Ez jött fel fizetéskor”, „Igazi ez az SMS?”. "
-                "Képernyőkép iPaden: felső gomb + hangerő fel egyszerre.",
+                "Képernyőkép iPhone-on és iPaden: oldalsó (felső) gomb + hangerő fel egyszerre.",
 )
 
 

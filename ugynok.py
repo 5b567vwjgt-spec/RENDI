@@ -170,7 +170,7 @@ def csevego(b: Beallitas):
             blokkok.append(kep_blokk(adat))
             kep_bajtok.append(adat)
         except Exception:
-            st.warning(f"A(z) {f.name} képet nem tudtam megnyitni (iPaden: Beállítások → Kamera → Formátumok → "
+            st.warning(f"A(z) {f.name} képet nem tudtam megnyitni (iPhone-on és iPaden: Beállítások → Kamera → Formátumok → "
                        "„Legkompatibilisebb”).")
     szoveg = szoveg or "Ezt látom. Mit csináljak?"
     ss[kij_k].append(("user", szoveg, kep_bajtok, []))

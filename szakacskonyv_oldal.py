@@ -266,7 +266,7 @@ def _beolvas():
     st.button("← Vissza", on_click=_nezz, args=("lista",))
     st.markdown("### 📷 Recept beolvasása")
     st.caption("Három út: weboldal-link, fotó/PDF feltöltése, vagy képernyőfotó beillesztése. "
-               "Egy recept több oldala egyszerre is mehet. iPaden a „Fotó készítése” is választható.")
+               "Egy recept több oldala egyszerre is mehet. Telefonon és iPaden a „Fotó készítése” is választható.")
     link = st.text_input("🔗 Recept linkje", placeholder="https://www.nosalty.hu/recept/…", key="beolv_link")
     fajlok = st.file_uploader("Fájlok", type=["jpg", "jpeg", "png", "webp", "pdf"], accept_multiple_files=True)
 

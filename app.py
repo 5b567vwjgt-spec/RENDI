@@ -408,7 +408,7 @@ if admin():
         st.session_state.pop("_ikon_kesz", None)
         st.rerun()
     if (zk := st.secrets.get("ZSUZSA_KULCS", "")) and _jo_kulcs(zk) and st.sidebar.button(
-            "📱 Ez Dóri iPadje – maradjon bejelentkezve", use_container_width=True,
+            "📱 Ez Dóri telefonja/iPadje – maradjon bejelentkezve", use_container_width=True,
             help="Dóri nézetére vált, és ez az eszköz megjegyzi, hogy ne kérjen jelszót."):
         st.session_state.kulcs, st.session_state.admin = zk, False
         st.session_state.pop("_ikon_kesz", None)
