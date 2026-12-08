@@ -1,4 +1,4 @@
-"""MIRA – vásárlást segítő asszisztens (Streamlit)."""
+"""RENDI – vásárlást segítő asszisztens (Streamlit)."""
 import base64
 import hmac
 import io
@@ -20,11 +20,11 @@ from szerep import admin
 from boltok.oauth import beillesztett_cim, kezi_beillesztes, visszahivas_kezelese
 
 IKON = Path(__file__).parent / "static" / "mira_ikon.png"
-st.set_page_config(page_title="MIRA", page_icon=str(IKON) if IKON.exists() else "🛒", layout="centered")
+st.set_page_config(page_title="RENDI", page_icon=str(IKON) if IKON.exists() else "🛒", layout="centered")
 
 # ---------- Bolt-bejelentkezés visszahívása (új lapon érkezik, jelszó nélkül is kezeljük) ----------
 if (uzenet := visszahivas_kezelese()) is not None:
-    st.title("Mira")
+    st.title("Rendi")
     if uzenet.startswith("✅"):
         st.success(uzenet)
     else:
@@ -33,8 +33,8 @@ if (uzenet := visszahivas_kezelese()) is not None:
 
 
 # ---------- Belépés ----------
-# Zsuzsa: személyes link (…/?k=<ZSUZSA_KULCS>) – jelszó nélkül, technikai részek nélkül.
-# Tibor: APP_PASSWORD – admin (Kapcsolat teszt, Megjelenés, Kifli-belépés, napló, tudástár szerkesztése).
+# Dóri: személyes link (…/?k=<ZSUZSA_KULCS>) – jelszó nélkül, technikai részek nélkül.
+# Marci: APP_PASSWORD – admin (Kapcsolat teszt, Megjelenés, Kifli-belépés, napló, tudástár szerkesztése).
 def _jo_kulcs(k: str | None) -> bool:
     zk = st.secrets.get("ZSUZSA_KULCS", "")
     return bool(k and zk and len(zk) >= 16 and hmac.compare_digest(k.encode(), zk.encode()))
@@ -72,7 +72,7 @@ def belepes() -> bool:
           }
         })();
         </script>""", height=0)
-    st.title("MIRA")
+    st.title("RENDI")
     jelszo = st.text_input("Jelszó", type="password")
     if jelszo:
         if hmac.compare_digest(jelszo.encode(), st.secrets["APP_PASSWORD"].encode()):
@@ -102,7 +102,7 @@ def ipad_megjelenes():
     [data-testid="stChatInput"] textarea { font-size: 1.05rem; }
     [data-testid="stExpander"] summary { min-height: 46px; }
     """
-    if not admin():  # Zsuzsánál ne legyenek fejlesztői menük
+    if not admin():  # Dórinál ne legyenek fejlesztői menük
         css += """
         [data-testid="stToolbar"], [data-testid="stDecoration"], #MainMenu, footer,
         .stDeployButton, [data-testid="stStatusWidget"] { display: none !important; }
@@ -133,15 +133,15 @@ def ipad_megjelenes():
             if (!m) {{ m = d.createElement("meta"); m.name = n; d.head.appendChild(m); }} m.content = c; }};
           meta("apple-mobile-web-app-capable", "yes");
           meta("mobile-web-app-capable", "yes");
-          meta("apple-mobile-web-app-title", "MIRA");
+          meta("apple-mobile-web-app-title", "RENDI");
           meta("apple-mobile-web-app-status-bar-style", "default");
-          d.title = "MIRA";
+          d.title = "RENDI";
           if (kulcs) {{
             // 1) az iPad jegyezze meg a kulcsot (egy évig), 2) a „telepítési cím” a kulcsos link legyen
             d.cookie = "mira_k=" + kulcs + "; max-age=31536000; path=/; SameSite=Lax; Secure";
             try {{ w.localStorage.setItem("mira_k", kulcs); }} catch (e) {{}}
             const cim = w.location.origin + "/?k=" + kulcs;
-            const manifest = {{ name: "MIRA", short_name: "MIRA", start_url: cim, scope: w.location.origin + "/",
+            const manifest = {{ name: "RENDI", short_name: "RENDI", start_url: cim, scope: w.location.origin + "/",
               display: "standalone", background_color: "#ffffff", theme_color: "#e2735a",
               icons: [{{ src: ikon, sizes: "180x180", type: "image/png" }}] }};
             d.querySelectorAll('link[rel="manifest"]').forEach(e => e.remove());
@@ -182,7 +182,7 @@ def csevegés_oldal():
             else:
                 st.markdown(szoveg)
             if naplo and ss.get("reszletek"):
-                with st.expander("Mit csinált Mira", expanded=False):
+                with st.expander("Mit csinált Rendi", expanded=False):
                     st.text("\n".join(naplo))
 
     kerdes = st.chat_input("Mit vegyünk, mit főzzünk?")
@@ -196,7 +196,7 @@ def csevegés_oldal():
         ss.uzenetek.append({"role": "user", "content": kerdes})
         naplo: list[str] = []
         with st.chat_message("assistant"):
-            with st.spinner("Mira dolgozik…"):
+            with st.spinner("Rendi dolgozik…"):
                 try:
                     v = mira.valasz(ss.uzenetek, naplo)
                 except Exception as e:
@@ -204,7 +204,7 @@ def csevegés_oldal():
                     v = f"Hiba történt: {boltok.hiba_leiras(e)}"
             kepek.megjelenit(v)
             if naplo and ss.get("reszletek"):
-                with st.expander("Mit csinált Mira", expanded=False):
+                with st.expander("Mit csinált Rendi", expanded=False):
                     st.text("\n".join(naplo))
         ss.kijelzo.append(("assistant", v, naplo))
 
@@ -231,7 +231,7 @@ def teszt_oldal():
     if not tools:
         return
 
-    st.caption(f"{len(tools)} eszköz, ebből Mira {sum(b.mira_hivhatja(t['name']) for t in tools)}-t használhat. "
+    st.caption(f"{len(tools)} eszköz, ebből Rendi {sum(b.mira_hivhatja(t['name']) for t in tools)}-t használhat. "
                "A 🚫 jelűeket nem kapja meg.")
     st.download_button("Eszközlista letöltése (JSON)", json.dumps(tools, ensure_ascii=False, indent=2),
                        file_name=f"{b.kod}_eszkozok.json")
@@ -276,7 +276,7 @@ def boltok_oldalsav():
             if oa.bejelentkezve():
                 st.sidebar.write(f"✅ {b.nev}")
             else:
-                st.sidebar.warning(f"⚠️ A {b.nev}-kapcsolat megszakadt – szólj Tibornak.")
+                st.sidebar.warning(f"⚠️ A {b.nev}-kapcsolat megszakadt – szólj Marcinak.")
             continue
         if oa.bejelentkezve():
             c1, c2 = st.sidebar.columns([3, 2])
@@ -307,7 +307,7 @@ def boltok_oldalsav():
             st.sidebar.error(uz)
 
 
-# ---------- Fejléc: MIRA felirat + családi fotó (a fotó a privát Supabase-tárolóban, NEM a repóban) ----------
+# ---------- Fejléc: RENDI felirat + családi fotó (a fotó a privát Supabase-tárolóban, NEM a repóban) ----------
 FEJLEC_BUCKET, FEJLEC_UT = "haztartas", "app/fejlec.jpg"
 
 
@@ -328,10 +328,10 @@ def fejlec_oldalsav():
             f"<img src='data:image/jpeg;base64,{b64}' style='width:120px;height:120px;border-radius:50%;"
             f"object-fit:cover;box-shadow:0 2px 8px rgba(0,0,0,.18)'>"
             f"<div style='font-size:1.9rem;font-weight:700;letter-spacing:.35em;margin-top:.4rem;"
-            f"padding-left:.35em'>MIRA</div></div>", unsafe_allow_html=True)
+            f"padding-left:.35em'>RENDI</div></div>", unsafe_allow_html=True)
     else:
         st.sidebar.markdown("<div style='text-align:center;font-size:1.9rem;font-weight:700;letter-spacing:.35em;"
-                            "margin:-2rem 0 .4rem 0;padding-left:.35em'>MIRA</div>", unsafe_allow_html=True)
+                            "margin:-2rem 0 .4rem 0;padding-left:.35em'>RENDI</div>", unsafe_allow_html=True)
 
 
 def megjelenes_oldal():
@@ -371,7 +371,7 @@ OLDALAK = {
     "szakacskonyv": st.Page(szakacskonyv_oldal.oldal, title="Szakácskönyv", icon=":material/menu_book:",
                             url_path="szakacskonyv"),
     "otletek": st.Page(otletek.oldal, title="Ötletek", icon=":material/lightbulb:", url_path="otletek"),
-    "tibor": st.Page(tibor.oldal, title="Nincs itthon Tibor", icon=":material/home_repair_service:", url_path="tibor"),
+    "tibor": st.Page(tibor.oldal, title="Nincs itthon Marci", icon=":material/home_repair_service:", url_path="tibor"),
     "utana": st.Page(utananezek.oldal, title="Utánanézek", icon=":material/travel_explore:", url_path="utananezek"),
     "teszt": st.Page(teszt_oldal, title="Kapcsolat teszt", icon=":material/settings_ethernet:", url_path="teszt"),
     "megjelenes": st.Page(megjelenes_oldal, title="Megjelenés", icon=":material/palette:", url_path="megjelenes"),
@@ -382,7 +382,7 @@ if admin():
     menu["Beállítások"] = [OLDALAK["teszt"], OLDALAK["megjelenes"]]
 nav = st.navigation(menu, position="hidden")  # a menüt mi rajzoljuk ki, hogy a fejléc fölé kerülhessen
 
-# Más oldalról kért ugrás (pl. Szakácskönyv → „Kérdezek róla” → Mira)
+# Más oldalról kért ugrás (pl. Szakácskönyv → „Kérdezek róla” → Rendi)
 if (cel := st.session_state.pop("ugras", None)) in OLDALAK:
     st.switch_page(OLDALAK[cel])
 
@@ -402,20 +402,20 @@ if admin():
         suti = "van" if st.context.cookies.get("mira_k") else "nincs"
     except Exception as e:
         suti = f"nem olvasható ({type(e).__name__})"
-    st.sidebar.caption(f"Megjegyzett Zsuzsa-belépés ezen az eszközön (süti): {suti}")
-    if st.session_state.get("kulcs") and st.sidebar.button("Vissza Zsuzsa nézetbe", use_container_width=True):
+    st.sidebar.caption(f"Megjegyzett Dóri-belépés ezen az eszközön (süti): {suti}")
+    if st.session_state.get("kulcs") and st.sidebar.button("Vissza Dóri nézetbe", use_container_width=True):
         st.session_state.admin = False
         st.session_state.pop("_ikon_kesz", None)
         st.rerun()
     if (zk := st.secrets.get("ZSUZSA_KULCS", "")) and _jo_kulcs(zk) and st.sidebar.button(
-            "📱 Ez Zsuzsa iPadje – maradjon bejelentkezve", use_container_width=True,
-            help="Zsuzsa nézetére vált, és ez az eszköz megjegyzi, hogy ne kérjen jelszót."):
+            "📱 Ez Dóri iPadje – maradjon bejelentkezve", use_container_width=True,
+            help="Dóri nézetére vált, és ez az eszköz megjegyzi, hogy ne kérjen jelszót."):
         st.session_state.kulcs, st.session_state.admin = zk, False
         st.session_state.pop("_ikon_kesz", None)
         st.rerun()
 else:
     st.session_state.reszletek = False
-    with st.sidebar.expander("🔒 Tibor"):
+    with st.sidebar.expander("🔒 Marci"):
         tj = st.text_input("Jelszó", type="password", key="admin_jelszo")
         if tj:
             if hmac.compare_digest(tj.encode(), st.secrets["APP_PASSWORD"].encode()):

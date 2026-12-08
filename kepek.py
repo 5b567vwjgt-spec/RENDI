@@ -1,4 +1,4 @@
-"""Termékképek: Mira válaszában ![név](/images/...) relatív útvonal jön a boltból;
+"""Termékképek: Rendi válaszában ![név](/images/...) relatív útvonal jön a boltból;
 ezt teljes címmé alakítjuk, és kis képként jelenítjük meg."""
 import html
 import re
@@ -47,7 +47,7 @@ def teljes_url(url: str) -> str | None:
 
 
 def megjelenit(szoveg: str) -> None:
-    """Mira válaszának kirajzolása; a markdown-képek kicsi, kerekített képek lesznek."""
+    """Rendi válaszának kirajzolása; a markdown-képek kicsi, kerekített képek lesznek."""
     def csere(m):
         url = teljes_url(m.group(2))
         if not url:

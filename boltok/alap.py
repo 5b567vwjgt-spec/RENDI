@@ -7,7 +7,7 @@ from abc import ABC, abstractmethod
 
 import streamlit as st
 
-# Ezeket az eszközöket Mira SOHA nem hívhatja (véglegesítés, fizetés) – minden boltra érvényes.
+# Ezeket az eszközöket Rendi SOHA nem hívhatja (véglegesítés, fizetés) – minden boltra érvényes.
 TILTOTT_KULCSSZAVAK = ("checkout", "submit", "pay", "place_order", "create_order", "confirm_order")
 
 
@@ -52,7 +52,7 @@ class Bolt(ABC):
         """Eszközök Claude-formátumban: {name, description, input_schema} – előtag nélkül."""
 
     def mira_hivhatja(self, nev: str) -> bool:
-        """Megkaphatja-e Mira ezt az eszközt. Alapból: ami nem tiltott."""
+        """Megkaphatja-e Rendi ezt az eszközt. Alapból: ami nem tiltott."""
         return not tiltott(nev)
 
     @abstractmethod

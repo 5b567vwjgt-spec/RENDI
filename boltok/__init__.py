@@ -1,6 +1,6 @@
 """Bolt-nyilvántartás. Új bolt felvétele: egy sor a BOLTOK listába + egy [boltok.<kod>] szekció a Secretsben.
 
-Az eszközök Mira felé "<boltkód>__<eszköznév>" néven mennek (pl. kifli__search_products),
+Az eszközök Rendi felé "<boltkód>__<eszköznév>" néven mennek (pl. kifli__search_products),
 így több bolt azonos nevű eszközei sem ütköznek.
 """
 from .alap import Bolt, hiba_leiras, tiltott
@@ -9,7 +9,7 @@ from .mcp_bolt import McpBolt
 
 ELVALASZTO = "__"
 
-# Kifli: Mira csak ezeket kapja meg. Kimarad minden, ami leadott rendelést, fizetést, címet,
+# Kifli: Rendi csak ezeket kapja meg. Kimarad minden, ami leadott rendelést, fizetést, címet,
 # reklamációt, visszaváltást módosít, vagy csak fölösleges tokent visz (pl. GYIK, URL-letöltés).
 KIFLI_ENGEDELYEZETT = {
     # keresés, termékinfó, akciók, receptek
@@ -23,7 +23,7 @@ KIFLI_ENGEDELYEZETT = {
     # bevásárlólisták
     "get_user_shopping_lists_preview", "get_user_shopping_list_detail",
     "create_shopping_list", "add_products_to_shopping_list", "remove_products_from_shopping_list",
-    # szállítás és befejezés: csak megnézi, a rendelést Zsuzsa adja le a linkkel
+    # szállítás és befejezés: csak megnézi, a rendelést Dóri adja le a linkkel
     "get_timeslots_checkout", "get_checkout", "get_checkout_link",
 }
 

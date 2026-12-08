@@ -1,4 +1,4 @@
-"""Ki használja az appot: Tibor (admin) vagy Zsuzsa (személyes link, technikai részek nélkül)."""
+"""Ki használja az appot: Marci (admin) vagy Dóri (személyes link, technikai részek nélkül)."""
 import streamlit as st
 
 

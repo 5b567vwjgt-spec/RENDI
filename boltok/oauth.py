@@ -44,7 +44,7 @@ def kezi_beillesztes() -> bool:
 
 
 class OAuthKezelo:
-    def __init__(self, bolt_kod: str, mcp_url: str, kliens_nev: str = "MIRA"):
+    def __init__(self, bolt_kod: str, mcp_url: str, kliens_nev: str = "RENDI"):
         self.kod, self.mcp_url, self.kliens_nev = bolt_kod, mcp_url.rstrip("/"), kliens_nev
 
     @property

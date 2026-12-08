@@ -1,4 +1,4 @@
-"""A saját szakácskönyv Mira felé „boltként”: keresés, összetevőkből ajánlás, megnyitás, mentés."""
+"""A saját szakácskönyv Rendi felé „boltként”: keresés, összetevőkből ajánlás, megnyitás, mentés."""
 import json
 
 import receptek_db
@@ -36,7 +36,7 @@ class KonyvBolt(Bolt):
     kod = "konyv"
     valodi_bolt = False
     nev = "Saját szakácskönyv"
-    leiras = ("Zsuzsa saját, elmentett receptjei (beolvasott, beírt, Kifliről elmentett). "
+    leiras = ("Dóri saját, elmentett receptjei (beolvasott, beírt, Kifliről elmentett). "
               "Recept-kérdésnél ITT keress először, utána a Kifli receptjei között.")
 
     @property
@@ -60,12 +60,12 @@ class KonyvBolt(Bolt):
                                 "description": "pl. ['csirke', 'krumpli', 'tejföl'] – adj meg szinonimát is (krumpli, burgonya)"},
                  "max_ido_perc": {"type": "integer"}}, "required": ["osszetevok"]}},
             {"name": "link_beolvas", "description": "Recept kiolvasása egy weboldal-linkről (NEM ment). "
-                                                    "Utána mutasd meg Zsuzsának, és jóváhagyás után mentsd a 'ment' eszközzel.",
+                                                    "Utána mutasd meg Dórinak, és jóváhagyás után mentsd a 'ment' eszközzel.",
              "input_schema": {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]}},
             {"name": "mutat", "description": "Egy saját recept teljes tartalma (hozzávalók, lépések, jegyzet).",
              "input_schema": {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}},
             {"name": "ment", "description": "Recept mentése a saját szakácskönyvbe (új, vagy 'id'-vel meglévő módosítása – "
-                                            "módosításnál a TELJES receptet add meg). Csak Zsuzsa kérésére/jóváhagyásával!",
+                                            "módosításnál a TELJES receptet add meg). Csak Dóri kérésére/jóváhagyásával!",
              "input_schema": {"type": "object", "properties": {
                  "id": {"type": "string", "description": "meglévő recept módosításához"},
                  "recept": {"type": "object", "properties": _RECEPT_PROPS,

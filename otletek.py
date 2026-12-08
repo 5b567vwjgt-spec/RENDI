@@ -1,4 +1,4 @@
-"""💡 Ötletek: problémamegoldó Mira (Haiku, „Okosabb Mira” kapcsolóval Sonnet) + Ötletfüzet (Supabase `otletek`).
+"""💡 Ötletek: problémamegoldó Rendi (Haiku, „Okosabb Rendi” kapcsolóval Sonnet) + Ötletfüzet (Supabase `otletek`).
 
 Secrets (opcionális): OTLET_MODEL (alap: claude-haiku-5-5), OTLET_OKOS_MODEL (alap: claude-sonnet-5-5),
 WEB_SEARCH_TOOL (alap: web_search_20250305).
@@ -19,7 +19,7 @@ except ImportError:
 TABLA = "otletek"
 STATUSZOK = ["ötlet", "bevált", "nem vált be"]
 
-SYSTEM = """Te Mira vagy, Zsuzsa ötletadó segítője. Zsuzsa bármilyen hétköznapi problémával jöhet
+SYSTEM = """Te Rendi vagy, Dóri ötletadó segítője. Dóri bármilyen hétköznapi problémával jöhet
 (háztartás, javítás, kert, szervezés, ajándék, gyerek, állat, ügyintézés, emberi helyzetek…), és megoldási ötletet vár.
 
 Így dolgozz:
@@ -34,14 +34,14 @@ Szabályok:
 - Magyarul, tömören, gyakorlatiasan. Ne prédikálj, ne ismételd a kérdést.
 - Villany, gáz, egészség, gyógyszer, statika, jogi tét: mondd ki egyértelműen, ha szakember kell, és ne adj veszélyes útmutatót.
 - Ha friss információ számít (árak, termékek, szolgáltatók, aktuális szabályok), használd a webes keresést, és nevezd meg a forrást.
-- Ötletfüzetbe (otletfuzet_ment) csak akkor ments, ha Zsuzsa kéri; a mentett szöveg legyen önállóan is érthető.
-- Ha anyagot kell venni, ajánld fel, hogy a vásárlós Mira megkeresi és kosárba teszi (ott van egy gomb erre).
+- Ötletfüzetbe (otletfuzet_ment) csak akkor ments, ha Dóri kéri; a mentett szöveg legyen önállóan is érthető.
+- Ha anyagot kell venni, ajánld fel, hogy a vásárlós Rendi megkeresi és kosárba teszi (ott van egy gomb erre).
 """
 
 ESZKOZOK = [
     {"name": "otletfuzet_keres", "description": "Korábban elmentett problémák és megoldások keresése (állapottal: ötlet/bevált/nem vált be).",
      "input_schema": {"type": "object", "properties": {"szoveg": {"type": "string"}}, "required": ["szoveg"]}},
-    {"name": "otletfuzet_ment", "description": "A megbeszélt probléma és a választott megoldás mentése az ötletfüzetbe. Csak Zsuzsa kérésére!",
+    {"name": "otletfuzet_ment", "description": "A megbeszélt probléma és a választott megoldás mentése az ötletfüzetbe. Csak Dóri kérésére!",
      "input_schema": {"type": "object", "properties": {
          "cim": {"type": "string", "description": "rövid cím, pl. 'Vörösborfolt a kanapén'"},
          "problema": {"type": "string"},

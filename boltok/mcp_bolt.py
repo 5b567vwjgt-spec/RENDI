@@ -21,7 +21,7 @@ class McpBolt(Bolt):
         self.kod, self.nev, self.url, self.leiras = kod, nev, url, leiras
         self._fejlecek = fejlecek or {}
         self.oauth = OAuthKezelo(kod, url) if oauth else None
-        # Ha meg van adva, Mira CSAK ezeket az eszközöket kapja meg és hívhatja (engedélylista).
+        # Ha meg van adva, Rendi CSAK ezeket az eszközöket kapja meg és hívhatja (engedélylista).
         self.engedelyezett = engedelyezett
 
     def mira_hivhatja(self, nev: str) -> bool:
@@ -120,5 +120,5 @@ class McpBolt(Bolt):
 
     def hiv(self, nev: str, args: dict) -> tuple[bool, str]:
         if not self.mira_hivhatja(nev):
-            return True, f"A(z) '{nev}' eszközt Mira nem használhatja."
+            return True, f"A(z) '{nev}' eszközt Rendi nem használhatja."
         return asyncio.run(self._hiv(nev, args or {}))

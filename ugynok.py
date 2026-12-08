@@ -1,7 +1,7 @@
-"""Közös beszélgetés-motor az önálló Mira-oldalakhoz (Ötletek, Nincs itthon Tibor, …).
+"""Közös beszélgetés-motor az önálló Rendi-oldalakhoz (Ötletek, Nincs itthon Marci, …).
 
 - futtat(): Claude tool-use ciklus helyi eszközökkel + opcionális webes kereséssel
-- csevego(): Streamlit csevegőfelület fotócsatolással, „Okosabb Mira” és webes kereső kapcsolóval
+- csevego(): Streamlit csevegőfelület fotócsatolással, „Okosabb Rendi” és webes kereső kapcsolóval
 """
 import base64
 import json
@@ -107,7 +107,7 @@ def elokeszit(b: Beallitas, kerdes: str):
 
 
 def mutat(kep: bytes, felirat: str = "") -> None:
-    """Eszközből hívva: ez a kép a mostani válasz alatt Zsuzsának is megjelenik."""
+    """Eszközből hívva: ez a kép a mostani válasz alatt Dórinak is megjelenik."""
     st.session_state.setdefault("_mutatando", []).append((kep, felirat))
 
 
@@ -126,7 +126,7 @@ def csevego(b: Beallitas):
     ss.setdefault(kij_k, [])  # (szerep, szöveg, képek bájtjai, napló)
 
     k1, k2, k3 = st.columns([2, 2, 1.4], vertical_alignment="center")
-    okos = k1.toggle("🧠 Okosabb Mira", key=f"{b.kulcs}_okos",
+    okos = k1.toggle("🧠 Okosabb Rendi", key=f"{b.kulcs}_okos",
                      help="Erősebb modell (Sonnet): nehezebb esetekhez. Alaposabb, de lassabb és drágább.")
     web = k2.toggle("🌐 Webes keresés", key=f"{b.kulcs}_web", value=b.web_alap,
                     help="Friss infó a netről (útmutatók, árak, szolgáltatók).")
@@ -149,7 +149,7 @@ def csevego(b: Beallitas):
                         _kep_ki((k[0], f"{j + 1}. fotó" + (f" – {k[1]}" if k[1] else "")) if isinstance(k, tuple)
                                 else k, szerep)
             if naplo and ss.get("reszletek"):
-                with st.expander("Mit csinált Mira"):
+                with st.expander("Mit csinált Rendi"):
                     st.text("\n".join(naplo))
             if szerep == "assistant" and i == len(ss[kij_k]) - 1 and b.gombok:
                 b.gombok(szoveg)
@@ -178,7 +178,7 @@ def csevego(b: Beallitas):
     ss[uz_k].append({"role": "user", "content": blokkok + [{"type": "text", "text": szoveg}]})
     naplo: list[str] = []
     ss["_mutatando"] = []
-    with st.spinner("Mira alaposan végiggondolja…" if okos else "Mira gondolkodik…"):
+    with st.spinner("Rendi alaposan végiggondolja…" if okos else "Rendi gondolkodik…"):
         try:
             v = futtat(b, ss[uz_k], okos, web, naplo)
         except Exception as e:

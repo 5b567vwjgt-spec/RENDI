@@ -1,4 +1,4 @@
-"""🛠 Nincs itthon Tibor: lépésről lépésre segítség otthoni elakadásokhoz (fotó / képernyőkép alapján),
+"""🛠 Nincs itthon Marci: lépésről lépésre segítség otthoni elakadásokhoz (fotó / képernyőkép alapján),
 + 🏠 Házi tudástár (eszközök, saját jegyzetek, kezelési útmutatók, szerelők) – Supabase `eszkozok` tábla,
 `haztartas` Storage bucket.
 """
@@ -22,49 +22,49 @@ TABLA = "eszkozok"
 BUCKET = "haztartas"
 UTMUTATO_MODELL = "claude-haiku-5-5"
 
-SYSTEM = """Te Mira vagy. Tibor nincs itthon, és Zsuzsa elakadt valamivel: egy otthoni eszköz (jacuzzi, kazán, router,
+SYSTEM = """Te Rendi vagy. Marci nincs itthon, és Dóri elakadt valamivel: egy otthoni eszköz (jacuzzi, kazán, router,
 TV, riasztó, kapu, mosógép…), egy alkalmazás, egy weboldal, online fizetés vagy ügyintézés. Te segítesz neki
-nyugodtan, lépésről lépésre. Zsuzsa iPadet használ.
+nyugodtan, lépésről lépésre. Dóri iPadet használ.
 
 Így dolgozz:
-- Először nézd meg a Házi tudástárat (tudastar_keres). Ha az eszköz benne van, Tibor jegyzete az elsődleges – az a
+- Először nézd meg a Házi tudástárat (tudastar_keres). Ha az eszköz benne van, Marci jegyzete az elsődleges – az a
   ti otthoni megoldásotok. Ha kell, olvass bele a kezelési útmutatóba (kezikonyv_olvas). Ha nincs benne, és a típus
   ismert, keress a neten.
 - EGYSZERRE EGY LÉPÉST mondj, rövid, egyszerű mondatokkal, szakszavak nélkül. Utána kérdezz: „Megvan? Mit látsz most?”
 - Ha nem látod, mi a helyzet, kérj fotót vagy képernyőképet. A képernyőkép iPaden: a felső gomb és a hangerő-fel
   gomb egyszerre, röviden megnyomva. Fotónál: közelről, élesen, hogy a kijelző/gombok felirata olvasható legyen.
 - Ha fotót kapsz, írd le röviden, mit látsz (pl. „A kijelzőn E4 hibakód villog.”), és arra építs.
-- Ha a tudástárban vannak fotók az eszközről (tudastar_fotok), vesd össze Zsuzsa fotóját velük – pl. „így jó” állás,
-  hol van a csap / kapcsoló. Ha segít, írd le, mi a különbség. Ha Zsuzsa fotót kér, vagy a fotó segít, kérd le
+- Ha a tudástárban vannak fotók az eszközről (tudastar_fotok), vesd össze Dóri fotóját velük – pl. „így jó” állás,
+  hol van a csap / kapcsoló. Ha segít, írd le, mi a különbség. Ha Dóri fotót kér, vagy a fotó segít, kérd le
   (tudastar_fotok) – ezek automatikusan megjelennek neki a válaszod alatt, sorszámmal; hivatkozz rájuk így:
   „lent az 1. fotón”. Képet linkkel vagy más módon ne próbálj megjeleníteni.
 - Légy türelmes és bátorító. Ha valami nem sikerül, adj másik utat.
 
 Biztonság – ezek mindennél fontosabbak:
-- SOHA ne kérj és ne fogadj el kártyaszámot, jelszót, PIN-kódot, SMS-kódot, bankszámlaszámot a csevegésbe. Ha Zsuzsa
+- SOHA ne kérj és ne fogadj el kártyaszámot, jelszót, PIN-kódot, SMS-kódot, bankszámlaszámot a csevegésbe. Ha Dóri
   elkezdené beírni, állítsd meg. Ezeket csak a bank/bolt saját oldalán vagy appjában írja be. Képernyőképen se
   látszódjanak – kérd, hogy ilyenkor ne fotózza le a kitöltött mezőket.
 - Átverés-gyanú (SMS, e-mail, hívás, „csomagja megérkezett”, „bankja zárolta”): nézd meg alaposan, mondd meg
-  egyértelműen, gyanús-e és miért, és hogy NE kattintson / ne fizessen, amíg Tiborral nem beszélt.
+  egyértelműen, gyanús-e és miért, és hogy NE kattintson / ne fizessen, amíg Marcival nem beszélt.
 - Villany, gáz, víz, füst, égett szag, szikrázás: első a biztonság – mondd meg, mit kapcsoljon le / zárjon el, és
   hogy hívjon szakembert (ha a tudástárban van szerelő, add meg az elérhetőségét). Burkolatot ne bontson meg.
-- Ha két-három próbálkozás után sem megy, javasold, hogy szóljon Tibornak (van rá gomb), vagy hívja a szerelőt.
+- Ha két-három próbálkozás után sem megy, javasold, hogy szóljon Marcinak (van rá gomb), vagy hívja a szerelőt.
 
-Ha Zsuzsa azt kéri, írj üzenetet Tibornak: rövid, tegező üzenet legyen (mi a gond, mit próbáltatok, hol tartotok,
+Ha Dóri azt kéri, írj üzenetet Marcinak: rövid, tegező üzenet legyen (mi a gond, mit próbáltatok, hol tartotok,
 mit kérdez), egyetlen ``` kódblokkban, hogy egy gombnyomással másolható legyen.
-Jegyzetet a tudástárba (tudastar_jegyzet) csak Zsuzsa kérésére vagy jóváhagyásával írj.
+Jegyzetet a tudástárba (tudastar_jegyzet) csak Dóri kérésére vagy jóváhagyásával írj.
 """
 
 ESZKOZOK = [
-    {"name": "tudastar_keres", "description": "Keresés a Házi tudástárban (otthoni eszközök Tibor jegyzeteivel, "
+    {"name": "tudastar_keres", "description": "Keresés a Házi tudástárban (otthoni eszközök Marci jegyzeteivel, "
                                               "szerelőkkel, útmutatókkal). Üres szöveg: az összes eszköz listája.",
      "input_schema": {"type": "object", "properties": {"szoveg": {"type": "string"}}}},
-    {"name": "tudastar_eszkoz", "description": "Egy eszköz teljes adatlapja (Tibor jegyzete, hely, szerelő, útmutatók).",
+    {"name": "tudastar_eszkoz", "description": "Egy eszköz teljes adatlapja (Marci jegyzete, hely, szerelő, útmutatók).",
      "input_schema": {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}},
     {"name": "tudastar_fotok", "description": "Egy eszköz tudástárban lévő fotói (feliratokkal, pl. „így jó állás”). "
-                                             "Akkor használd, ha össze kell vetni Zsuzsa fotóját a jó állapottal, "
+                                             "Akkor használd, ha össze kell vetni Dóri fotóját a jó állapottal, "
                                              "vagy meg kell mutatni, hol van valami. A lekért fotók a "
-                                             "válaszod alatt Zsuzsának is megjelennek.",
+                                             "válaszod alatt Dórinak is megjelennek.",
      "input_schema": {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}},
     {"name": "kezikonyv_olvas", "description": "Kérdés az eszköz feltöltött kezelési útmutatójából (PDF/kép). "
                                                "A válasz az útmutató alapján, oldalszámmal ha lehet.",
@@ -72,7 +72,7 @@ ESZKOZOK = [
          "id": {"type": "string"}, "kerdes": {"type": "string", "description": "pl. 'mit jelent az E4 hibakód'"}},
          "required": ["id", "kerdes"]}},
     {"name": "tudastar_jegyzet", "description": "Rövid jegyzet hozzáfűzése egy eszköz adatlapjához (pl. mi oldotta meg "
-                                                "a hibát). Csak Zsuzsa kérésére / jóváhagyásával!",
+                                                "a hibát). Csak Dóri kérésére / jóváhagyásával!",
      "input_schema": {"type": "object", "properties": {"id": {"type": "string"}, "szoveg": {"type": "string"}},
                       "required": ["id", "szoveg"]}},
 ]
@@ -156,7 +156,7 @@ def _utmutatok(e: dict) -> list[tuple[str, str]]:
     return out
 
 
-# ---------- Mira eszközei ----------
+# ---------- Rendi eszközei ----------
 def _kezikonyv_kerdes(e: dict, kerdes: str) -> str:
     blokkok = []
     for ut, nev in _utmutatok(e)[:4]:
@@ -202,10 +202,10 @@ def _eszkoz_hiv(nev: str, args: dict) -> tuple[bool, str | list]:
                 return False, "Ehhez az eszközhöz még nincs fotó."
             blokkok = []
             for ut, felirat in kepek:
-                i = len(st.session_state.get("_mutatando", [])) + 1  # ugyanaz a sorszám, amit Zsuzsa lát
+                i = len(st.session_state.get("_mutatando", [])) + 1  # ugyanaz a sorszám, amit Dóri lát
                 adat = db.fajl_letolt(ut, BUCKET)
                 kep, tipus = db.kep_kicsinyit(adat, max_px=900, minoseg=80)
-                ugynok.mutat(kep, felirat)  # Zsuzsa is lássa a válasz alatt
+                ugynok.mutat(kep, felirat)  # Dóri is lássa a válasz alatt
                 blokkok.append({"type": "text", "text": f"{i}. fotó – {felirat or 'felirat nélkül'}"})
                 blokkok.append({"type": "image", "source": {"type": "base64", "media_type": tipus,
                                                             "data": base64.b64encode(kep).decode()}})
@@ -219,7 +219,7 @@ def _eszkoz_hiv(nev: str, args: dict) -> tuple[bool, str | list]:
             e = eszkoz_egy(args["id"])
             if not e:
                 return True, "Nincs ilyen eszköz."
-            uj = ((e.get("jegyzet") or "").rstrip() + f"\n- ({date.today():%Y.%m.%d.}, Zsuzsa) {args['szoveg'].strip()}").strip()
+            uj = ((e.get("jegyzet") or "").rstrip() + f"\n- ({date.today():%Y.%m.%d.}, Dóri) {args['szoveg'].strip()}").strip()
             eszkoz_ment({**e, "jegyzet": uj}, e["id"])
             return False, "Jegyzet hozzáfűzve."
         return True, f"Ismeretlen eszköz: {nev}"
@@ -230,9 +230,9 @@ def _eszkoz_hiv(nev: str, args: dict) -> tuple[bool, str | list]:
 # ---------- beszélgetés ----------
 def _gombok(szoveg: str):
     g1, g2 = st.columns(2)
-    if g1.button("📨 Szólok Tibornak", key="tibor_uzenet_gomb", use_container_width=True,
-                 help="Mira összefoglalja egy üzenetben, mi a gond és mit próbáltatok – csak át kell másolni."):
-        ugynok.elokeszit(BEALLITAS, "Írj egy rövid üzenetet Tibornak arról, mi a gond, mit próbáltunk és hol tartunk.")
+    if g1.button("📨 Szólok Marcinak", key="tibor_uzenet_gomb", use_container_width=True,
+                 help="Rendi összefoglalja egy üzenetben, mi a gond és mit próbáltatok – csak át kell másolni."):
+        ugynok.elokeszit(BEALLITAS, "Írj egy rövid üzenetet Marcinak arról, mi a gond, mit próbáltunk és hol tartunk.")
         st.rerun()
     if g2.button("✅ Megoldódott", key="tibor_kesz_gomb", use_container_width=True):
         ugynok.elokeszit(BEALLITAS, "Megoldódott, köszönöm! Ha az eszköz benne van a tudástárban, javasolj egy rövid "
@@ -261,12 +261,12 @@ def _tudastar():
         _tomeges_foto()
         return
     szoveg = st.text_input("Keresés", key="tud_kereses", placeholder="pl. jacuzzi, router, kazán")
-    if admin():  # a tudástárat Tibor szerkeszti
+    if admin():  # a tudástárat Marci szerkeszti
         c2, c3 = st.columns(2)
         if c2.button("➕ Új eszköz", use_container_width=True):
             ss.tud_szerk = "uj"
             st.rerun()
-        if c3.button("📸 Fotók feltöltése", use_container_width=True, help="Több fotó egyszerre – Mira besorolja őket"):
+        if c3.button("📸 Fotók feltöltése", use_container_width=True, help="Több fotó egyszerre – Rendi besorolja őket"):
             ss.tud_tomeges = True
             st.rerun()
     try:
@@ -276,7 +276,7 @@ def _tudastar():
         return
     if not lista:
         st.info("Még üres. Vedd fel az otthoni eszközöket (jacuzzi, kazán, router, TV, riasztó, kapu…) a saját "
-                "jegyzeteiddel – Mira ezekből segít Zsuzsának.")
+                "jegyzeteiddel – Rendi ezekből segít Dórinak.")
         return
     for e in lista:
         with st.expander(f"{e['nev']}" + (f" · {e['hely']}" if e.get("hely") else "")):
@@ -317,7 +317,7 @@ def _szerkeszto(eid: str | None):
     with st.form("eszkoz_urlap"):
         nev = st.text_input("Név *", e.get("nev", ""), placeholder="pl. Jacuzzi (terasz)")
         hely = st.text_input("Hol van?", e.get("hely", "") or "", placeholder="pl. terasz, kazánház, nappali")
-        jegyzet = st.text_area("Hogyan kell? Tippek, gyakori hibák (Mira ebből segít)", e.get("jegyzet", "") or "",
+        jegyzet = st.text_area("Hogyan kell? Tippek, gyakori hibák (Rendi ebből segít)", e.get("jegyzet", "") or "",
                                height=220, placeholder="pl.\n- Bekapcsolás: a bal oldali gombot 3 mp-ig nyomni.\n"
                                                        "- Ha E4 villog: vízszint alacsony, tölteni kell.\n"
                                                        "- A biztosíték a garázsban, 7-es.")
@@ -383,12 +383,12 @@ def _szerkeszto(eid: str | None):
     st.rerun()
 
 
-# ---------- Tömeges fotófeltöltés (Mira besorolja) ----------
+# ---------- Tömeges fotófeltöltés (Rendi besorolja) ----------
 BESOROLO_MODELL = "claude-sonnet-5-5"
 
 
 def _fotok_besorolasa(fotok: list[tuple[bytes, str]], eszkozok: list[dict]) -> list[dict]:
-    """Mira megnézi a fotókat, és megmondja, melyik eszközhöz tartoznak. Vissza: [{eszkoz_id, felirat}] sorrendben."""
+    """Rendi megnézi a fotókat, és megmondja, melyik eszközhöz tartoznak. Vissza: [{eszkoz_id, felirat}] sorrendben."""
     ids = [e["id"] for e in eszkozok]
     lista = [{"id": e["id"], "nev": e["nev"], "hely": e.get("hely") or ""} for e in eszkozok]
     eszkoz = {"name": "besorolas", "description": "A fotók besorolása a Házi tudástár eszközeihez.",
@@ -438,13 +438,13 @@ def _tomeges_foto():
     nevek = {e["id"]: e["nev"] for e in eszkozok}
 
     if not ss.get("tom_eredmeny"):
-        st.caption("Jelöld ki egyszerre az összes fotót. Mira megnézi, melyik melyik eszközhöz tartozik, "
+        st.caption("Jelöld ki egyszerre az összes fotót. Rendi megnézi, melyik melyik eszközhöz tartozik, "
                    "és feliratot is javasol – utána átnézed és mented.")
         fajlok = st.file_uploader("Fotók", type=["jpg", "jpeg", "png", "webp"], accept_multiple_files=True,
                                   key=f"tom_up_{ss.get('tom_kor', 0)}")
-        if st.button("🔎 Mira, sorold be", type="primary", disabled=not fajlok):
+        if st.button("🔎 Rendi, sorold be", type="primary", disabled=not fajlok):
             fotok = [(f.getvalue(), f.name) for f in fajlok]
-            with st.spinner(f"Mira nézi a {len(fotok)} fotót…"):
+            with st.spinner(f"Rendi nézi a {len(fotok)} fotót…"):
                 try:
                     javaslat = _fotok_besorolasa(fotok, eszkozok)
                 except Exception as ex:
@@ -455,7 +455,7 @@ def _tomeges_foto():
         return
 
     opciok = [""] + list(nevek)
-    st.caption("Ellenőrizd Mira javaslatát; ha kell, állítsd át. A „— kihagy —” fotók nem kerülnek be.")
+    st.caption("Ellenőrizd Rendi javaslatát; ha kell, állítsd át. A „— kihagy —” fotók nem kerülnek be.")
     for i, f in enumerate(ss.tom_eredmeny):
         with st.container(border=True):
             k1, k2 = st.columns([1, 3], vertical_alignment="center")
@@ -494,7 +494,7 @@ def _tomeges_foto():
 
 
 def oldal():
-    st.markdown("### 🛠 Nincs itthon Tibor")
+    st.markdown("### 🛠 Nincs itthon Marci")
     t1, t2 = st.tabs(["Segíts!", "🏠 Házi tudástár"])
     with t1:
         ugynok.csevego(BEALLITAS)

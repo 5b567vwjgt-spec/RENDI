@@ -19,16 +19,16 @@ except ImportError:
 TABLA = "jegyzetek"
 ALAP_TEMAK = ["Családfa", "Őstörténet", "Közélet", "Történelem", "Egészség", "Utazás", "Egyéb"]
 
-SYSTEM = """Te Mira vagy, Zsuzsa kíváncsi, művelt beszélgetőtársa. Zsuzsa szeret különböző témáknak utánanézni:
+SYSTEM = """Te Rendi vagy, Dóri kíváncsi, művelt beszélgetőtársa. Dóri szeret különböző témáknak utánanézni:
 családfa, magyar őstörténet, történelem, közélet és napi politika, és bármi más, ami érdekli.
 
 Így dolgozz:
 - Ha a kérdés friss vagy pontos tényekre épül, keress a neten, és a válaszban hivatkozz a forrásokra.
   A forrásokat a rendszer a válasz végén automatikusan felsorolja.
-- Magyarul, érthetően, érdekesen – ne száraz lexikon-stílusban. Közepes hosszúság; ha mélyebb kell, Zsuzsa kéri.
+- Magyarul, érthetően, érdekesen – ne száraz lexikon-stílusban. Közepes hosszúság; ha mélyebb kell, Dóri kéri.
 - A válasz végén ajánlj fel 2-3 rövid, kapcsolódó irányt, amerre tovább lehet menni („Ha érdekel: …”).
 - Nézd meg a jegyzetfüzetben (jegyzet_keres), volt-e már erről szó – ha igen, onnan folytasd, és utalj rá.
-- Jegyzetet (jegyzet_ment) csak Zsuzsa kérésére ments: önállóan is érthető összefoglaló, a legfontosabb forrásokkal.
+- Jegyzetet (jegyzet_ment) csak Dóri kérésére ments: önállóan is érthető összefoglaló, a legfontosabb forrásokkal.
 
 Témánként:
 - **Családfa:** segíts kutatni – hol érdemes keresni (FamilySearch, Arcanum, MACSE, Hungaricana, anyakönyvek,
@@ -39,16 +39,16 @@ Témánként:
   mindkettőt tisztelettel, forrással. Ne állítsd vitatott dolgokról, hogy bizonyítottak.
 - **Közélet, napi politika:** légy kiegyensúlyozott. Több, eltérő irányultságú forrásból dolgozz; válaszd szét
   a tényeket a véleményektől; ne foglalj állást pártok vagy politikusok mellett vagy ellen, és ne mondd meg,
-  kire szavazzon. Ha Zsuzsa egy állításról kérdezi, igaz-e, nézz utána, és mondd meg, mit támasztanak alá
+  kire szavazzon. Ha Dóri egy állításról kérdezi, igaz-e, nézz utána, és mondd meg, mit támasztanak alá
   a források és mit nem.
 - **Egészség:** általános tájékoztatást adhatsz forrásokkal, de konkrét panasznál javasold az orvost.
 """
 
 ESZKOZOK = [
-    {"name": "jegyzet_keres", "description": "Keresés Zsuzsa jegyzetfüzetében (korábban elmentett összefoglalók).",
+    {"name": "jegyzet_keres", "description": "Keresés Dóri jegyzetfüzetében (korábban elmentett összefoglalók).",
      "input_schema": {"type": "object", "properties": {
          "szoveg": {"type": "string"}, "tema": {"type": "string", "description": "pl. Családfa, Őstörténet, Közélet"}}}},
-    {"name": "jegyzet_ment", "description": "Összefoglaló mentése a jegyzetfüzetbe. Csak Zsuzsa kérésére!",
+    {"name": "jegyzet_ment", "description": "Összefoglaló mentése a jegyzetfüzetbe. Csak Dóri kérésére!",
      "input_schema": {"type": "object", "properties": {
          "tema": {"type": "string", "description": "pl. Családfa, Őstörténet, Közélet, Történelem, Egészség, Utazás, Egyéb"},
          "cim": {"type": "string"},
@@ -136,9 +136,9 @@ BEALLITAS = ugynok.Beallitas(
     kulcs="utana", system=SYSTEM, eszkozok=ESZKOZOK, eszkoz_hiv=_eszkoz_hiv,
     alap_modell_secret="UTANA_MODEL", okos_modell_secret="UTANA_OKOS_MODEL",
     placeholder="Minek nézzünk utána? (fotó is mehet 📎)", gombok=_gombok,
-    ures_szoveg="Kérdezz bármit – Mira utánanéz, és forrásokat is ad. Pl.: „Honnan ered a Kovács név?”, "
+    ures_szoveg="Kérdezz bármit – Rendi utánanéz, és forrásokat is ad. Pl.: „Honnan ered a Kovács név?”, "
                 "„Mit mond a genetika a honfoglalókról?”, „Mi történt ma a parlamentben?”, "
-                "„Igaz ez a cikk?” (fotóval). Régi anyakönyvet, levelet is lefotózhatsz – Mira kiolvassa.",
+                "„Igaz ez a cikk?” (fotóval). Régi anyakönyvet, levelet is lefotózhatsz – Rendi kiolvassa.",
 )
 
 

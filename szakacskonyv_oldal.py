@@ -34,7 +34,7 @@ def _nezz(*args):
 
 
 def _mirahoz(kerdes: str):
-    """Átvált a Mira csevegésre egy előre megírt kérdéssel (gomb-callbackből hívandó)."""
+    """Átvált a Rendi csevegésre egy előre megírt kérdéssel (gomb-callbackből hívandó)."""
     st.session_state.elokeszitett_kerdes = kerdes
     st.session_state.ugras = "mira"
 
@@ -95,8 +95,8 @@ def _lista():
     for r in receptek:
         csoportok.setdefault(r.get("kategoria") or BESOROLATLAN, []).append(r)
     if BESOROLATLAN in csoportok:
-        if st.button(f"🏷 Besorolatlanok besorolása ({len(csoportok[BESOROLATLAN])}) – Mira", use_container_width=True):
-            with st.spinner("Mira besorolja a recepteket…"):
+        if st.button(f"🏷 Besorolatlanok besorolása ({len(csoportok[BESOROLATLAN])}) – Rendi", use_container_width=True):
+            with st.spinner("Rendi besorolja a recepteket…"):
                 try:
                     besorolas = receptolvaso.besorol(db.besorolatlanok())
                     for rid, k in besorolas.items():
@@ -299,7 +299,7 @@ def _beolvas():
     if not st.button("Beolvasás", type="primary", disabled=not van_anyag):
         return
     if link.strip() and not (fajlok or beill):  # csak link
-        with st.spinner("Mira olvassa a weboldalt…"):
+        with st.spinner("Rendi olvassa a weboldalt…"):
             try:
                 receptek, kep = receptolvaso.linkbol(link, megj)
             except Exception as e:
@@ -319,7 +319,7 @@ def _beolvas():
         _nezet("szerkeszt", None, receptek[0])
         st.rerun()
     adatok = [(f.getvalue(), f.name) for f in (fajlok or [])] + [(a, n) for a, n, _ in beill]
-    with st.spinner("Mira olvassa a receptet…"):
+    with st.spinner("Rendi olvassa a receptet…"):
         try:
             receptek = receptolvaso.beolvas(adatok, megj)
         except Exception as e:
