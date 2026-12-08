@@ -1,0 +1,5 @@
+streamlit>=1.40
+anthropic>=0.60
+mcp>=1.10
+cryptography>=42
+streamlit-paste-button>=0.1
