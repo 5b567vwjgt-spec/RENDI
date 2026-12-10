@@ -119,6 +119,16 @@ def _kep_ki(k, szerep: str) -> None:
         st.image(adat, use_container_width=True, caption=felirat or None)
 
 
+def _uj_tema(kulcs: str):
+    """Gomb-callback: a következő futás előtt üríti a beszélgetést (megbízhatóbb, mint a gomb utáni rerun)."""
+    ss = st.session_state
+    ss[f"{kulcs}_uzenetek"] = []
+    ss[f"{kulcs}_kijelzo"] = []
+    ss.pop(f"{kulcs}_elokeszitett", None)
+    ss.pop("_mutatando", None)
+    st.toast("Új téma – tiszta lappal kezdünk.")
+
+
 def csevego(b: Beallitas):
     ss = st.session_state
     uz_k, kij_k = f"{b.kulcs}_uzenetek", f"{b.kulcs}_kijelzo"
@@ -130,9 +140,8 @@ def csevego(b: Beallitas):
                      help="Erősebb modell (Sonnet): nehezebb esetekhez. Alaposabb, de lassabb és drágább.")
     web = k2.toggle("🌐 Webes keresés", key=f"{b.kulcs}_web", value=b.web_alap,
                     help="Friss infó a netről (útmutatók, árak, szolgáltatók).")
-    if k3.button("Új téma", key=f"{b.kulcs}_uj", use_container_width=True):
-        ss[uz_k], ss[kij_k] = [], []
-        st.rerun()
+    k3.button("Új téma", key=f"{b.kulcs}_uj", use_container_width=True,
+              on_click=_uj_tema, args=(b.kulcs,))
 
     if not ss[kij_k] and b.ures_szoveg:
         st.caption(b.ures_szoveg)
