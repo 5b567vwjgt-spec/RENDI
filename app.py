@@ -145,9 +145,17 @@ def ipad_megjelenes():
     """
     if not admin():  # Dórinál ne legyenek fejlesztői menük
         css += """
-        [data-testid="stToolbar"], [data-testid="stDecoration"], #MainMenu, footer,
-        .stDeployButton, [data-testid="stStatusWidget"] { display: none !important; }
+        [data-testid="stToolbarActions"], [data-testid="stMainMenu"], [data-testid="stAppDeployButton"],
+        [data-testid="stDecoration"], #MainMenu, footer, .stDeployButton, .stAppDeployButton,
+        [data-testid="stStatusWidget"] { display: none !important; }
         """
+    # A menü (oldalsáv) gombja mindig látszódjon és könnyen megnyomható legyen – telefonon is.
+    css += """
+    [data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"] {
+        display: flex !important; visibility: visible !important; opacity: 1 !important; }
+    [data-testid="stExpandSidebarButton"] button, [data-testid="stSidebarCollapsedControl"] button,
+    [data-testid="stExpandSidebarButton"] { min-width: 44px; min-height: 44px; }
+    """
     st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
 
     # Kezdőképernyő-ikon és webapp-beállítások a fő dokumentumba (Safari „Főképernyőhöz adás”)
@@ -175,7 +183,7 @@ def ipad_megjelenes():
           meta("apple-mobile-web-app-capable", "yes");
           meta("mobile-web-app-capable", "yes");
           meta("apple-mobile-web-app-title", "RENDI");
-          meta("apple-mobile-web-app-status-bar-style", "default");
+          meta("apple-mobile-web-app-status-bar-style", "black");
           d.title = "RENDI";
           if (kulcs) {{
             // 1) az iPad jegyezze meg a kulcsot (egy évig), 2) a „telepítési cím” a kulcsos link legyen
