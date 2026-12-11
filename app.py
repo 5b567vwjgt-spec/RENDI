@@ -132,6 +132,79 @@ if st.session_state.get("kulcs") and st.query_params.get("k") != st.session_stat
 
 
 # ---------- Megjelenés: álló iPad (≈820 pt széles), nagyobb betű és érintési felületek ----------
+_CSEVEGO_JS = r"""
+(function () {
+  if (window.__rendiChat) return;
+  window.__rendiChat = true;
+  const d = document;
+  // 1) Billentyűzet (iPhone/iPad): az alsó beviteli sáv a billentyűzet fölé kerül, ne alá.
+  const vv = window.visualViewport;
+  function igazit() {
+    const also = d.querySelector('[data-testid="stBottom"]');
+    if (!also || !vv) return;
+    const takar = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+    also.style.bottom = takar > 60 ? takar + "px" : "";
+  }
+  if (vv) { vv.addEventListener("resize", igazit); vv.addEventListener("scroll", igazit); }
+  // 2) Íráskor a beírt szöveg látszódjon (görgetés a mező aljáig).
+  d.addEventListener("focusin", function (e) {
+    const t = e.target;
+    if (t && t.tagName === "TEXTAREA" && t.closest('[data-testid="stChatInput"]')) {
+      setTimeout(function () { igazit(); t.scrollIntoView({ block: "end", behavior: "smooth" }); }, 350);
+    }
+  });
+  // 3) „Törlés” gomb a beviteli mező fölé: egy koppintással üríti a megkezdett üzenetet.
+  function torol(t) {
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
+    setter.call(t, "");
+    t.dispatchEvent(new Event("input", { bubbles: true }));
+    t.focus();
+  }
+  function gombok() {
+    d.querySelectorAll('[data-testid="stChatInput"]').forEach(function (doboz) {
+      const t = doboz.querySelector("textarea");
+      if (!t) return;
+      let g = doboz.querySelector(".rendi-torol");
+      if (!g) {
+        g = d.createElement("button");
+        g.type = "button"; g.className = "rendi-torol"; g.textContent = "✕ Törlés";
+        g.addEventListener("mousedown", function (e) { e.preventDefault(); });   // ne vegye el a fókuszt
+        g.addEventListener("touchstart", function (e) { e.preventDefault(); torol(t); }, { passive: false });
+        g.addEventListener("click", function () { torol(t); });
+        doboz.appendChild(g);
+      }
+      g.style.display = t.value ? "" : "none";
+    });
+  }
+  d.addEventListener("input", gombok, true);
+  new MutationObserver(gombok).observe(d.body, { childList: true, subtree: true });
+  gombok();
+})();
+"""
+
+
+def _csevego_segito():
+    """Telefonos csevegés-segéd (egyszer munkamenetenként): a fő oldalba injektált szkript."""
+    if st.session_state.get("_csevego_segito"):
+        return
+    st.session_state._csevego_segito = True
+    kod = json.dumps(_CSEVEGO_JS)
+    components.html(f"""<script>
+    (function() {{
+      const ablakok = [];
+      try {{ ablakok.push(window.parent); }} catch (e) {{}}
+      for (const w of ablakok) {{
+        try {{
+          if (w.__rendiChat) continue;
+          const s = w.document.createElement("script");
+          s.textContent = {kod};
+          w.document.head.appendChild(s);
+        }} catch (e) {{}}
+      }}
+    }})();
+    </script>""", height=0)
+
+
 def ipad_megjelenes():
     css = """
     html { font-size: 17px; }
@@ -140,7 +213,12 @@ def ipad_megjelenes():
     .stButton button, .stDownloadButton button, .stLinkButton a, .stFormSubmitButton button { min-height: 46px; }
     [data-testid="stPageLink"] a { min-height: 46px; display: flex; align-items: center; }
     [data-testid="stPageLink"] a p, [data-testid="stPageLink"] a span { font-size: 1.08rem; }
-    [data-testid="stChatInput"] textarea { font-size: 1.05rem; }
+    [data-testid="stChatInput"] textarea { font-size: 17px !important; line-height: 1.4 !important;
+        max-height: 30vh !important; overflow-y: auto !important; }
+    [data-testid="stChatInput"] { position: relative; }
+    .rendi-torol { position: absolute; top: -40px; right: 6px; z-index: 5; height: 34px; padding: 0 14px;
+        border-radius: 17px; border: 1px solid rgba(128,128,128,.45); background: var(--background-color, #222);
+        color: inherit; font-size: 15px; opacity: .9; }
     [data-testid="stExpander"] summary { min-height: 46px; }
     """
     if not admin():  # Dórinál ne legyenek fejlesztői menük
@@ -157,6 +235,7 @@ def ipad_megjelenes():
     [data-testid="stExpandSidebarButton"] { min-width: 44px; min-height: 44px; }
     """
     st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
+    _csevego_segito()
 
     # Kezdőképernyő-ikon és webapp-beállítások a fő dokumentumba (Safari „Főképernyőhöz adás”)
     ikon = Path(__file__).parent / "static" / "apple-touch-icon.png"
