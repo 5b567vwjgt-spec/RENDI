@@ -10,6 +10,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 import boltok
+import elozmeny
 import kepek
 import mira
 import receptek_db
@@ -277,9 +278,11 @@ def ipad_megjelenes():
             m.href = "data:application/manifest+json," + encodeURIComponent(JSON.stringify(manifest));
             d.head.appendChild(m);
           }}
-          if ("{rejt}" === "1" && !d.getElementById("mira-rejt")) {{
+          if (!d.getElementById("mira-rejt")) {{
             const s = d.createElement("style"); s.id = "mira-rejt";
-            s.textContent = '[class*="viewerBadge"],[class*="profileContainer"],[data-testid="appCreatorAvatar"]{{display:none!important}}';
+            s.textContent = '[class*="viewerBadge"],[class*="ViewerBadge"],[class*="profileContainer"],[class*="profilePreview"],'
+              + '[data-testid="appCreatorAvatar"],[data-testid="stAppViewerBadge"],a[href*="streamlit.io/cloud"],'
+              + 'a[href*="share.streamlit.io"],[class*="_link_"][href*="streamlit"]{{display:none!important}}';
             d.head.appendChild(s);
           }}
         }} catch (e) {{}}
@@ -301,6 +304,14 @@ def csevegés_oldal():
     fej1.markdown("### 🛒 Bevásárlás")
     if fej2.button("Új beszélgetés", use_container_width=True):
         ss.uzenetek, ss.kijelzo = [], []
+        elozmeny.torol("bevasarlas")
+        elozmeny.lezar("bevasarlas")
+        st.rerun()
+
+    vissza = elozmeny.ajanlat("bevasarlas", ures=not ss.kijelzo)
+    if vissza:
+        ss.kijelzo = [(x["r"], x["t"], []) for x in vissza]
+        ss.uzenetek = [{"role": x["r"], "content": x["t"]} for x in vissza]
         st.rerun()
 
     for szerep, szoveg, naplo in ss.kijelzo:
@@ -317,6 +328,7 @@ def csevegés_oldal():
     if not kerdes and ss.get("elokeszitett_kerdes"):  # pl. a Szakácskönyv „Kérdezek róla” gombjából
         kerdes = ss.pop("elokeszitett_kerdes")
     if kerdes:
+        elozmeny.lezar("bevasarlas")
         ss.kijelzo.append(("user", kerdes, []))
         with st.chat_message("user"):
             st.markdown(kerdes)
@@ -335,6 +347,7 @@ def csevegés_oldal():
                 with st.expander("Mit csinált Rendi", expanded=False):
                     st.text("\n".join(naplo))
         ss.kijelzo.append(("assistant", v, naplo))
+        elozmeny.ment("bevasarlas", ss.kijelzo)
 
 
 # ---------- Kapcsolat teszt (fejlesztéshez) ----------

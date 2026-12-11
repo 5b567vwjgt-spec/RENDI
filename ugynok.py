@@ -11,6 +11,8 @@ from typing import Callable
 import anthropic
 import streamlit as st
 
+import elozmeny
+
 import receptek_db as db
 from mira import _gondolkodas_nelkul
 
@@ -126,6 +128,8 @@ def _uj_tema(kulcs: str):
     ss[f"{kulcs}_kijelzo"] = []
     ss.pop(f"{kulcs}_elokeszitett", None)
     ss.pop("_mutatando", None)
+    elozmeny.torol(kulcs)
+    elozmeny.lezar(kulcs)
     st.toast("Új téma – tiszta lappal kezdünk.")
 
 
@@ -142,6 +146,12 @@ def csevego(b: Beallitas):
                     help="Friss infó a netről (útmutatók, árak, szolgáltatók).")
     k3.button("Új téma", key=f"{b.kulcs}_uj", use_container_width=True,
               on_click=_uj_tema, args=(b.kulcs,))
+
+    vissza = elozmeny.ajanlat(b.kulcs, ures=not ss[kij_k])
+    if vissza:
+        ss[kij_k] = [(x["r"], x["t"], [], []) for x in vissza]
+        ss[uz_k] = [{"role": x["r"], "content": x["t"]} for x in vissza]
+        st.rerun()
 
     if not ss[kij_k] and b.ures_szoveg:
         st.caption(b.ures_szoveg)
@@ -171,6 +181,7 @@ def csevego(b: Beallitas):
         szoveg = ss.pop(f"{b.kulcs}_elokeszitett")
     if not (szoveg or fajlok):
         return
+    elozmeny.lezar(b.kulcs)
 
     kep_bajtok, blokkok = [], []
     for f in fajlok:
@@ -196,4 +207,5 @@ def csevego(b: Beallitas):
             st.error(f"Hiba történt: {e}")
             return
     ss[kij_k].append(("assistant", v, ss.pop("_mutatando", []), naplo))
+    elozmeny.ment(b.kulcs, ss[kij_k])
     st.rerun()
