@@ -135,26 +135,31 @@ if st.session_state.get("kulcs") and st.query_params.get("k") != st.session_stat
 # ---------- Megjelenés: álló iPad (≈820 pt széles), nagyobb betű és érintési felületek ----------
 _CSEVEGO_JS = r"""
 (function () {
-  if (window.__rendiChat) return;
-  window.__rendiChat = true;
+  if (window.__rendiChat2) return;
+  window.__rendiChat2 = true;
   const d = document;
-  // 1) Billentyűzet (iPhone/iPad): az alsó beviteli sáv a billentyűzet fölé kerül, ne alá.
+  // 1) Billentyűzet (iPhone/iPad): az alsó beviteli sáv a billentyűzet fölé kerül.
+  //    Csak a billentyűzet nyitásakor/zárásakor igazítunk (méretváltozás), gépelés közben SOHA – így nem villódzik.
   const vv = window.visualViewport;
+  let utolso = -1;
   function igazit() {
     const also = d.querySelector('[data-testid="stBottom"]');
     if (!also || !vv) return;
-    const takar = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-    also.style.bottom = takar > 60 ? takar + "px" : "";
+    let takar = Math.round(Math.max(0, window.innerHeight - vv.height - vv.offsetTop));
+    if (takar < 80) takar = 0;
+    if (Math.abs(takar - utolso) < 40) return;   // apró ingadozásra (pl. javaslatsáv) nem reagálunk
+    utolso = takar;
+    also.style.bottom = takar ? takar + "px" : "";
   }
-  if (vv) { vv.addEventListener("resize", igazit); vv.addEventListener("scroll", igazit); }
-  // 2) Íráskor a beírt szöveg látszódjon (görgetés a mező aljáig).
+  if (vv) vv.addEventListener("resize", function () { requestAnimationFrame(igazit); });
+  // 2) Fókuszkor egyszer odagörgetünk a mezőhöz (gépelés közben nem).
   d.addEventListener("focusin", function (e) {
     const t = e.target;
     if (t && t.tagName === "TEXTAREA" && t.closest('[data-testid="stChatInput"]')) {
-      setTimeout(function () { igazit(); t.scrollIntoView({ block: "end", behavior: "smooth" }); }, 350);
+      setTimeout(function () { igazit(); t.scrollIntoView({ block: "nearest" }); }, 400);
     }
   });
-  // 3) „Törlés” gomb a beviteli mező fölé: egy koppintással üríti a megkezdett üzenetet.
+  // 3) „Törlés” gomb: csak akkor nyúlunk hozzá, ha tényleg változnia kell.
   function torol(t) {
     const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
     setter.call(t, "");
@@ -169,16 +174,27 @@ _CSEVEGO_JS = r"""
       if (!g) {
         g = d.createElement("button");
         g.type = "button"; g.className = "rendi-torol"; g.textContent = "✕ Törlés";
-        g.addEventListener("mousedown", function (e) { e.preventDefault(); });   // ne vegye el a fókuszt
+        g.style.visibility = "hidden";
+        g.addEventListener("mousedown", function (e) { e.preventDefault(); });
         g.addEventListener("touchstart", function (e) { e.preventDefault(); torol(t); }, { passive: false });
         g.addEventListener("click", function () { torol(t); });
         doboz.appendChild(g);
       }
-      g.style.display = t.value ? "" : "none";
+      const kell = t.value ? "visible" : "hidden";
+      if (g.style.visibility !== kell) g.style.visibility = kell;   // láthatóság, nem display: nem tolja el a lapot
     });
   }
-  d.addEventListener("input", gombok, true);
-  new MutationObserver(gombok).observe(d.body, { childList: true, subtree: true });
+  let varakozik = false;
+  function utemez() {
+    if (varakozik) return;
+    varakozik = true;
+    requestAnimationFrame(function () { varakozik = false; gombok(); });
+  }
+  d.addEventListener("input", utemez, true);
+  new MutationObserver(function (lista) {
+    // csak akkor nézzük újra, ha új elem került be (pl. újrarajzolt beviteli mező)
+    for (const m of lista) { if (m.addedNodes.length) { utemez(); return; } }
+  }).observe(d.body, { childList: true, subtree: true });
   gombok();
 })();
 """
@@ -196,7 +212,7 @@ def _csevego_segito():
       try {{ ablakok.push(window.parent); }} catch (e) {{}}
       for (const w of ablakok) {{
         try {{
-          if (w.__rendiChat) continue;
+          if (w.__rendiChat2) continue;
           const s = w.document.createElement("script");
           s.textContent = {kod};
           w.document.head.appendChild(s);
@@ -214,8 +230,7 @@ def ipad_megjelenes():
     .stButton button, .stDownloadButton button, .stLinkButton a, .stFormSubmitButton button { min-height: 46px; }
     [data-testid="stPageLink"] a { min-height: 46px; display: flex; align-items: center; }
     [data-testid="stPageLink"] a p, [data-testid="stPageLink"] a span { font-size: 1.08rem; }
-    [data-testid="stChatInput"] textarea { font-size: 17px !important; line-height: 1.4 !important;
-        max-height: 30vh !important; overflow-y: auto !important; }
+    [data-testid="stChatInput"] textarea { font-size: 17px !important; }
     [data-testid="stChatInput"] { position: relative; }
     .rendi-torol { position: absolute; top: -40px; right: 6px; z-index: 5; height: 34px; padding: 0 14px;
         border-radius: 17px; border: 1px solid rgba(128,128,128,.45); background: var(--background-color, #222);
