@@ -60,6 +60,8 @@ def _admin_suti_jo() -> bool:
 def _admin_suti(beallit: bool):
     """Admin-süti beállítása (1 évre) vagy törlése ezen az eszközön."""
     ertek = f"rendi_admin={_admin_token()}; max-age=31536000" if beallit else "rendi_admin=; max-age=0"
+    tarolo_js = (f'w.localStorage.setItem("rendi_a", "{_admin_token()}");' if beallit
+                 else 'w.localStorage.removeItem("rendi_a");')
     components.html(f"""<script>
     (function() {{
       const ablakok = [];
@@ -67,6 +69,7 @@ def _admin_suti(beallit: bool):
       try {{ ablakok.push(window.parent); }} catch (e) {{}}
       for (const w of ablakok) {{
         try {{ w.document.cookie = "{ertek}; path=/; SameSite=Lax; Secure"; }} catch (e) {{}}
+        try {{ {tarolo_js} }} catch (e) {{}}
       }}
     }})();
     </script>""", height=0)
@@ -77,7 +80,13 @@ def belepes() -> bool:
     if ss.get("belepve"):
         return True
     k = st.query_params.get("k")
-    if not _jo_kulcs(k) and not ss.get("_kijelentkezett") and _admin_suti_jo():  # Marci eszköze: megjegyzett admin-belépés
+    a = st.query_params.get("a")
+    if not ss.get("_kijelentkezett") and a and hmac.compare_digest(a.encode(), _admin_token().encode()):
+        ss.belepve, ss.admin = True, True          # Marci eszköze: megjegyzett admin-belépés (localStorage → ?a=)
+        ss._admin_suti = True                      # frissítjük a tárolást (újabb egy év)
+        del st.query_params["a"]                   # a token ne maradjon a címsorban
+        return True
+    if not _jo_kulcs(k) and not ss.get("_kijelentkezett") and _admin_suti_jo():  # ugyanez sütiből
         ss.belepve, ss.admin = True, True
         return True
     if not _jo_kulcs(k):  # a főképernyő-ikon a kulcs nélküli címet nyitja: ilyenkor a sütiből jön
@@ -89,7 +98,7 @@ def belepes() -> bool:
         ss.belepve, ss.admin, ss.kulcs = True, False, k
         return True
     # Ha ez az eszköz már megjegyezte a kulcsot (localStorage / süti), töltsük újra a kulcsos címmel.
-    if not k:
+    if not k and not ss.get("_kijelentkezett"):  # kijelentkezés után ne töltsön vissza automatikusan
         components.html("""<script>
         (function() {
           const ablakok = [];
@@ -97,6 +106,12 @@ def belepes() -> bool:
           try { ablakok.push(window.parent); } catch (e) {}
           for (const w of ablakok) {
             try {
+              let a = w.localStorage.getItem("rendi_a");
+              if (!a) { const m = w.document.cookie.match(/(?:^|; )rendi_admin=([a-f0-9]+)/); if (m) a = m[1]; }
+              if (a && /^[a-f0-9]{64}$/.test(a) && !/[?&]a=/.test(w.location.search)) {
+                w.location.replace(w.location.origin + "/?a=" + a);
+                return;
+              }
               let k = w.localStorage.getItem("mira_k");
               if (!k) { const m = w.document.cookie.match(/(?:^|; )mira_k=([A-Za-z0-9]+)/); if (m) k = m[1]; }
               if (k && /^[A-Za-z0-9]{16,}$/.test(k) && !/[?&]k=/.test(w.location.search)) {
@@ -115,6 +130,8 @@ def belepes() -> bool:
             ss.belepve, ss.admin = True, True
             ss._admin_suti = marad
             ss.pop("_kijelentkezett", None)
+            if "a" in st.query_params:
+                del st.query_params["a"]
             st.rerun()
         st.error("Hibás jelszó.")
     return False
