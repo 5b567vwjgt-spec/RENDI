@@ -14,7 +14,7 @@ import streamlit as st
 import elozmeny
 
 import receptek_db as db
-from mira import _gondolkodas_nelkul
+from mira import Kiiro, _gondolkodas_nelkul, gyorsitott_system, stream_kor
 
 ALAP_MODELL = "claude-haiku-5-5"
 OKOS_MODELL = "claude-sonnet-5-5"
@@ -35,7 +35,8 @@ class Beallitas:
     gombok: Callable[[str], None] | None = None  # gombok az utolsó válasz alatt (a válasz szövegét kapja)
 
 
-def futtat(b: Beallitas, uzenetek: list[dict], okos: bool, web: bool, naplo: list[str]) -> str:
+def futtat(b: Beallitas, uzenetek: list[dict], okos: bool, web: bool, naplo: list[str],
+           kiiro: Kiiro | None = None) -> str:
     client = anthropic.Anthropic(api_key=st.secrets["ANTHROPIC_API_KEY"])
     modell = (st.secrets.get(b.okos_modell_secret, OKOS_MODELL) if okos
               else st.secrets.get(b.alap_modell_secret, ALAP_MODELL))
@@ -55,7 +56,8 @@ def futtat(b: Beallitas, uzenetek: list[dict], okos: bool, web: bool, naplo: lis
 
     for _ in range(MAX_KOROK):
         try:
-            resp = client.messages.create(model=modell, max_tokens=8000, system=b.system, tools=tools, messages=uzenetek)
+            resp = stream_kor(client, kiiro, model=modell, max_tokens=8000, system=gyorsitott_system(b.system),
+                              tools=tools, messages=uzenetek)
         except anthropic.BadRequestError as e:
             if web and "web_search" in str(e):  # pl. nincs engedélyezve a szervezetnél → keresés nélkül újra
                 naplo.append("⚠️ A webes keresés nem érhető el – nélküle válaszolok.")
@@ -173,6 +175,7 @@ def csevego(b: Beallitas):
             if szerep == "assistant" and i == len(ss[kij_k]) - 1 and b.gombok:
                 b.gombok(szoveg)
 
+    uj_hely = st.container()  # az épp most zajló kérdés-válasz ide kerül (a beviteli mező fölé)
     bemenet = st.chat_input(b.placeholder, accept_file="multiple",
                             file_type=["jpg", "jpeg", "png", "webp", "heic"], key=f"{b.kulcs}_input")
     szoveg = getattr(bemenet, "text", None) if bemenet else None
@@ -198,14 +201,23 @@ def csevego(b: Beallitas):
     ss[uz_k].append({"role": "user", "content": blokkok + [{"type": "text", "text": szoveg}]})
     naplo: list[str] = []
     ss["_mutatando"] = []
-    with st.spinner("Rendi alaposan végiggondolja…" if okos else "Rendi gondolkodik…"):
-        try:
-            v = futtat(b, ss[uz_k], okos, web, naplo)
-        except Exception as e:
-            del ss[uz_k][elotte:]
-            ss[kij_k].pop()
-            st.error(f"Hiba történt: {e}")
-            return
+    with uj_hely:
+        with st.chat_message("user"):
+            for k in kep_bajtok:
+                _kep_ki(k, "user")
+            st.markdown(szoveg)
+        with st.chat_message("assistant"):
+            allapot_hely = st.empty()
+            szoveg_hely = st.empty()
+            allapot_hely.caption("🧠 Rendi alaposan végiggondolja…" if okos else "Rendi gondolkodik…")
+            try:
+                v = futtat(b, ss[uz_k], okos, web, naplo, Kiiro(szoveg_hely, allapot_hely))
+            except Exception as e:
+                del ss[uz_k][elotte:]
+                ss[kij_k].pop()
+                allapot_hely.empty()
+                st.error(f"Hiba történt: {e}")
+                return
     ss[kij_k].append(("assistant", v, ss.pop("_mutatando", []), naplo))
     elozmeny.ment(b.kulcs, ss[kij_k])
     st.rerun()

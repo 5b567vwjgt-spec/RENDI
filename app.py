@@ -412,13 +412,17 @@ def csevegés_oldal():
         ss.uzenetek.append({"role": "user", "content": kerdes})
         naplo: list[str] = []
         with st.chat_message("assistant"):
-            with st.spinner("Rendi dolgozik…"):
-                try:
-                    v = mira.valasz(ss.uzenetek, naplo)
-                except Exception as e:
-                    del ss.uzenetek[elotte:]  # a sikertelen kör ne maradjon félkész előzményként
-                    v = f"Hiba történt: {boltok.hiba_leiras(e)}"
-            kepek.megjelenit(v)
+            allapot_hely = st.empty()
+            szoveg_hely = st.empty()
+            allapot_hely.caption("Rendi gondolkodik…")
+            try:
+                v = mira.valasz(ss.uzenetek, naplo, mira.Kiiro(szoveg_hely, allapot_hely))
+            except Exception as e:
+                del ss.uzenetek[elotte:]  # a sikertelen kör ne maradjon félkész előzményként
+                v = f"Hiba történt: {boltok.hiba_leiras(e)}"
+            allapot_hely.empty()
+            with szoveg_hely.container():
+                kepek.megjelenit(v)
             if naplo and ss.get("reszletek"):
                 with st.expander("Mit csinált Rendi", expanded=False):
                     st.text("\n".join(naplo))

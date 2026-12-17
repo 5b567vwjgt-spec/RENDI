@@ -1,5 +1,8 @@
 """Rendi – vásárlási asszisztens (Claude + a boltok eszközei)."""
 import json
+import re
+import time
+from typing import Callable
 
 import anthropic
 import streamlit as st
@@ -94,7 +97,81 @@ def _gondolkodas_nelkul(uzenetek: list[dict]) -> None:
             u["content"] = maradek or "…"
 
 
-def valasz(uzenetek: list[dict], naplo: list[str]) -> str:
+_KEP_MINTA = re.compile(r"!\[[^\]]*\]\([^)]*\)")
+
+
+class Kiiro:
+    """Élő kiírás a csevegőbuborékba: a szöveg betűnként jelenik meg (mint a Claude appban),
+    eszközhasználat közben rövid állapotsorral („Keresek a boltban…”)."""
+
+    def __init__(self, hely, allapot_hely=None):
+        self.hely, self.allapot_hely = hely, allapot_hely
+        self.kesz = ""        # a korábbi körök szövege
+        self.most = ""        # az aktuális kör szövege
+        self._utolso = 0.0
+
+    def szoveg(self, delta: str):
+        self.most += delta
+        if time.monotonic() - self._utolso > 0.06:  # ne rajzoljunk újra minden egyes betűnél
+            self._rajzol()
+
+    def kor_vege(self):
+        if self.most.strip():
+            self.kesz = (self.kesz + "\n\n" + self.most.strip()).strip()
+        self.most = ""
+        self._rajzol()
+
+    def allapot(self, szoveg: str):
+        if self.allapot_hely is not None:
+            self.allapot_hely.caption(szoveg)
+
+    def allapot_torol(self):
+        if self.allapot_hely is not None:
+            self.allapot_hely.empty()
+
+    def _rajzol(self):
+        self._utolso = time.monotonic()
+        teljes = (self.kesz + "\n\n" + self.most).strip()
+        if teljes:
+            self.hely.markdown(_KEP_MINTA.sub("", teljes) + " ▍")
+
+
+def eszkoz_allapot(nev: str) -> str:
+    if nev == "web_search":
+        return "🌐 Utánanézek a neten…"
+    if nev.startswith("konyv"):
+        return "📖 Nézem a szakácskönyvet…"
+    if nev.startswith("kifli") or boltok.ELVALASZTO in nev:
+        return "🛒 Keresek a boltban…"
+    if "tudastar" in nev or "kezikonyv" in nev:
+        return "🏠 Nézem a házi tudástárat…"
+    if "jegyzet" in nev or "otletfuzet" in nev:
+        return "📒 Nézem a füzetet…"
+    return "🔧 Dolgozom rajta…"
+
+
+def stream_kor(client, kiiro: "Kiiro | None", **kwargs):
+    """Egy Claude-kör streameléssel. Vissza: a teljes (végső) üzenet, ugyanolyan, mint a messages.create-é."""
+    if kiiro is None:
+        return client.messages.create(**kwargs)
+    with client.messages.stream(**kwargs) as stream:
+        for ev in stream:
+            if ev.type == "text":
+                kiiro.allapot_torol()
+                kiiro.szoveg(ev.text)
+            elif ev.type == "content_block_start" and getattr(ev.content_block, "type", "") in ("tool_use", "server_tool_use"):
+                kiiro.allapot(eszkoz_allapot(getattr(ev.content_block, "name", "")))
+        resp = stream.get_final_message()
+    kiiro.kor_vege()
+    return resp
+
+
+def gyorsitott_system(szoveg: str) -> list[dict]:
+    """Rendszerprompt prompt-cache-sel: a 2. kérdéstől gyorsabb és olcsóbb (az eszközlista is a cache-be kerül)."""
+    return [{"type": "text", "text": szoveg, "cache_control": {"type": "ephemeral"}}]
+
+
+def valasz(uzenetek: list[dict], naplo: list[str], kiiro: "Kiiro | None" = None) -> str:
     """Tool-use ciklus. `uzenetek` Claude-formátumú előzmény (helyben bővül), `naplo`-ba az eszközhívások kerülnek."""
     client = anthropic.Anthropic(api_key=st.secrets["ANTHROPIC_API_KEY"])
     modell = st.secrets.get("MODEL", ALAP_MODELL)
@@ -105,9 +182,9 @@ def valasz(uzenetek: list[dict], naplo: list[str]) -> str:
 
     szovegek: list[str] = []  # minden körben írt szöveg – ha az utolsó üres, ezekből válaszolunk
     for _ in range(MAX_KOROK):
-        resp = client.messages.create(
-            model=modell, max_tokens=8000, system=_system(), tools=tools, messages=uzenetek,
-        )
+        resp = stream_kor(client, kiiro,
+                          model=modell, max_tokens=8000, system=gyorsitott_system(_system()), tools=tools,
+                          messages=uzenetek)
         szoveg = "".join(b.text for b in resp.content if b.type == "text").strip()
         if szoveg:
             szovegek.append(szoveg)
