@@ -152,8 +152,8 @@ if st.session_state.get("kulcs") and st.query_params.get("k") != st.session_stat
 # ---------- Megjelenés: álló iPad (≈820 pt széles), nagyobb betű és érintési felületek ----------
 _CSEVEGO_JS = r"""
 (function () {
-  if (window.__rendiChat2) return;
-  window.__rendiChat2 = true;
+  if (window.__rendiChat3) return;
+  window.__rendiChat3 = true;
   const d = document;
   // 1) Billentyűzet (iPhone/iPad): az alsó beviteli sáv a billentyűzet fölé kerül.
   //    Csak a billentyűzet nyitásakor/zárásakor igazítunk (méretváltozás), gépelés közben SOHA – így nem villódzik.
@@ -183,10 +183,54 @@ _CSEVEGO_JS = r"""
     t.dispatchEvent(new Event("input", { bubbles: true }));
     t.focus();
   }
+  // 4) Piszkozat: a megkezdett, el nem küldött üzenet megmarad, ha kilépsz vagy átlépsz egy másik oldalra.
+  function pkulcs(t) {
+    return "rendi_piszkozat:" + location.pathname + ":" + (t.getAttribute("placeholder") || "");
+  }
+  function pment(t) {
+    try {
+      if (t.value) localStorage.setItem(pkulcs(t), t.value);
+      else localStorage.removeItem(pkulcs(t));
+    } catch (e) {}
+  }
+  function ptorol(t) { try { localStorage.removeItem(pkulcs(t)); } catch (e) {} }
+  function pvissza(t) {
+    if (t.dataset.rendiPiszkozat) return;
+    t.dataset.rendiPiszkozat = "1";
+    let v = null;
+    try { v = localStorage.getItem(pkulcs(t)); } catch (e) {}
+    if (v && !t.value) {
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
+      setter.call(t, v);
+      t.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  }
+  const pido = new WeakMap();
+  d.addEventListener("input", function (e) {
+    const t = e.target;
+    if (!(t && t.tagName === "TEXTAREA" && t.closest('[data-testid="stChatInput"]'))) return;
+    clearTimeout(pido.get(t));
+    pido.set(t, setTimeout(function () { pment(t); }, 300));
+  }, true);
+  // elküldéskor (Enter vagy a nyíl gomb) a piszkozat törlődik
+  d.addEventListener("keydown", function (e) {
+    const t = e.target;
+    if (e.key === "Enter" && !e.shiftKey && t && t.tagName === "TEXTAREA" && t.closest('[data-testid="stChatInput"]')) {
+      clearTimeout(pido.get(t)); ptorol(t);
+    }
+  }, true);
+  d.addEventListener("click", function (e) {
+    const gomb = e.target && e.target.closest && e.target.closest('[data-testid="stChatInputSubmitButton"]');
+    if (!gomb) return;
+    const t = gomb.closest('[data-testid="stChatInput"]').querySelector("textarea");
+    if (t && t.value) { clearTimeout(pido.get(t)); ptorol(t); }
+  }, true);
+
   function gombok() {
     d.querySelectorAll('[data-testid="stChatInput"]').forEach(function (doboz) {
       const t = doboz.querySelector("textarea");
       if (!t) return;
+      pvissza(t);
       let g = doboz.querySelector(".rendi-torol");
       if (!g) {
         g = d.createElement("button");
@@ -229,7 +273,7 @@ def _csevego_segito():
       try {{ ablakok.push(window.parent); }} catch (e) {{}}
       for (const w of ablakok) {{
         try {{
-          if (w.__rendiChat2) continue;
+          if (w.__rendiChat3) continue;
           const s = w.document.createElement("script");
           s.textContent = {kod};
           w.document.head.appendChild(s);
