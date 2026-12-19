@@ -12,6 +12,7 @@ import anthropic
 import streamlit as st
 
 import elozmeny
+import kepek
 
 import receptek_db as db
 from mira import Kiiro, _gondolkodas_nelkul, gyorsitott_system, stream_kor
@@ -33,6 +34,8 @@ class Beallitas:
     placeholder: str = "Miben segítsek?"
     ures_szoveg: str = ""
     gombok: Callable[[str], None] | None = None  # gombok az utolsó válasz alatt (a válasz szövegét kapja)
+    dinamikus: Callable[[], str] | None = None   # minden körben frissen: dátum, emlékek, teendők (nem cache-elt)
+    bolt_kepek: bool = False                     # a válaszban lévő termékképeket is kirajzoljuk
 
 
 def futtat(b: Beallitas, uzenetek: list[dict], okos: bool, web: bool, naplo: list[str],
@@ -56,7 +59,10 @@ def futtat(b: Beallitas, uzenetek: list[dict], okos: bool, web: bool, naplo: lis
 
     for _ in range(MAX_KOROK):
         try:
-            resp = stream_kor(client, kiiro, model=modell, max_tokens=8000, system=gyorsitott_system(b.system),
+            system = gyorsitott_system(b.system)
+            if b.dinamikus:
+                system.append({"type": "text", "text": b.dinamikus()})
+            resp = stream_kor(client, kiiro, model=modell, max_tokens=8000, system=system,
                               tools=tools, messages=uzenetek)
         except anthropic.BadRequestError as e:
             if web and "web_search" in str(e):  # pl. nincs engedélyezve a szervezetnél → keresés nélkül újra
@@ -129,6 +135,7 @@ def _uj_tema(kulcs: str):
     ss[f"{kulcs}_uzenetek"] = []
     ss[f"{kulcs}_kijelzo"] = []
     ss.pop(f"{kulcs}_elokeszitett", None)
+    ss.pop(f"{kulcs}_csatolt", None)
     ss.pop("_mutatando", None)
     elozmeny.torol(kulcs)
     elozmeny.lezar(kulcs)
@@ -162,7 +169,10 @@ def csevego(b: Beallitas):
             if szerep == "user":
                 for k in kepek_:
                     _kep_ki(k, szerep)
-            st.markdown(szoveg)
+            if szerep == "assistant" and b.bolt_kepek:
+                kepek.megjelenit(szoveg)
+            else:
+                st.markdown(szoveg)
             if szerep == "assistant" and kepek_:
                 oszl = st.columns(min(len(kepek_), 2))
                 for j, k in enumerate(kepek_):
@@ -187,10 +197,13 @@ def csevego(b: Beallitas):
     elozmeny.lezar(b.kulcs)
 
     kep_bajtok, blokkok = [], []
+    csatolt = ss.setdefault(f"{b.kulcs}_csatolt", [])  # a beszélgetés összes fotója (eszközök elmenthetik)
     for f in fajlok:
         try:
             adat = f.getvalue()
             blokkok.append(kep_blokk(adat))
+            csatolt.append(adat)
+            blokkok.append({"type": "text", "text": f"(Ez a {len(csatolt)}. csatolt fotó.)"})
             kep_bajtok.append(adat)
         except Exception:
             st.warning(f"A(z) {f.name} képet nem tudtam megnyitni (iPhone-on és iPaden: Beállítások → Kamera → Formátumok → "

@@ -60,6 +60,16 @@ def _betolt(oldal: str) -> dict | None:
     return {"ido": adat.get("ido", ""), "sorok": sorok} if sorok else None
 
 
+def fuggo(oldal: str) -> bool:
+    """Van-e még el nem döntött „Legutóbbi beszélgetés” ajánlat ezen az oldalon."""
+    ss = st.session_state
+    if ss.get(f"_elozmeny_kesz_{oldal}"):
+        return False
+    if f"_elozmeny_{oldal}" not in ss:
+        ss[f"_elozmeny_{oldal}"] = _betolt(oldal)
+    return bool(ss[f"_elozmeny_{oldal}"])
+
+
 def ajanlat(oldal: str, ures: bool) -> list | None:
     """Az oldal tetején, ha még üres a beszélgetés: felajánlja a legutóbbit.
     Vissza: a visszaállítandó sorok listája [{"r","t"}], ha a „Folytatom”-ot választották, különben None."""

@@ -1,0 +1,389 @@
+"""🏡 Rendi – a család házvezetője: EGY beszélgetés mindenre.
+
+- Minden korábbi tudás egy helyen: bevásárlás + szakácskönyv, otthoni elakadások + házi tudástár,
+  ötletek, utánanézés – Rendi maga dönti el, mihez nyúl.
+- Emlékszik: tartós tudnivalók a családról (kedvencek, allergiák, szokások, születésnapok).
+- Teendők és emlékeztetők: „szólj kedden, hogy…” – megnyitáskor szól.
+- Tanítható: fotóval, alaprajzzal megmutatható, hol mi van („ez a biztosítéktábla, a garázsban”).
+- Megnyitáskor ő köszön, és elmondja, mi aktuális.
+
+Az emlékek és teendők titkosítva a Supabase `mira_tokenek` táblájában vannak (új SQL nem kell).
+"""
+import json
+import re
+import uuid
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import streamlit as st
+
+import mira
+import otletek
+import receptek_db as db
+import tarolo
+import tibor
+import ugynok
+import utananezek
+from szerep import admin
+
+OLDAL = "rendi"
+EMLEK_KULCS = "haz:emlek"
+TEENDO_KULCS = "haz:teendok"
+NAPOK = ["hétfő", "kedd", "szerda", "csütörtök", "péntek", "szombat", "vasárnap"]
+HONAPOK = ["január", "február", "március", "április", "május", "június", "július", "augusztus",
+           "szeptember", "október", "november", "december"]
+
+
+IDOZONA = ZoneInfo("Europe/Budapest")  # a Streamlit szervere UTC-ben fut
+
+
+def most() -> datetime:
+    return datetime.now(IDOZONA)
+
+
+def ma() -> date:
+    return most().date()
+
+
+def ki_beszel() -> str:
+    return "Marci" if admin() else "Dóri"
+
+
+# ---------- tárolás (titkosított kulcs-érték) ----------
+def _olvas(kulcs: str) -> list[dict]:
+    try:
+        return (tarolo.olvas(kulcs) or {}).get("lista", [])
+    except Exception:
+        return []
+
+
+def _ir(kulcs: str, lista: list[dict]) -> None:
+    tarolo.ir(kulcs, {"lista": lista})
+
+
+def emlekek() -> list[dict]:
+    return _olvas(EMLEK_KULCS)
+
+
+def teendok() -> list[dict]:
+    return _olvas(TEENDO_KULCS)
+
+
+def _uj_id() -> str:
+    return uuid.uuid4().hex[:6]
+
+
+# ---------- eszközök ----------
+SAJAT_ESZKOZOK = [
+    {"name": "emlek_ment",
+     "description": "Tartós tudnivaló megjegyzése a családról vagy az otthonról (kedvenc ételek, allergia, "
+                    "szokások, születésnapok, fontos emberek, ki mit szeret). Akkor használd MAGADTÓL is, ha "
+                    "beszélgetés közben ilyen kiderül. Ne ments jelszót, kártyaszámot, kódot.",
+     "input_schema": {"type": "object", "properties": {
+         "szoveg": {"type": "string", "description": "rövid, önállóan érthető mondat, pl. 'Dóri nem szereti a koriandert.'"}},
+         "required": ["szoveg"]}},
+    {"name": "emlek_torol",
+     "description": "Egy megjegyzett tudnivaló törlése vagy javítása előtti törlése (pl. 'ezt felejtsd el').",
+     "input_schema": {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}},
+    {"name": "teendo_felvesz",
+     "description": "Teendő vagy emlékeztető felvétele (pl. 'szólj kedden, hogy hívjam a kéményseprőt', "
+                    "'csütörtök 16:00 fogorvos'). A dátumot te számold ki a mai napból.",
+     "input_schema": {"type": "object", "properties": {
+         "szoveg": {"type": "string"},
+         "datum": {"type": "string", "description": "ÉÉÉÉ-HH-NN, ha van időpontja; különben hagyd üresen"},
+         "ido": {"type": "string", "description": "pl. '16:00', ha van"},
+         "kinek": {"type": "string", "description": "Dóri, Marci vagy közös"},
+         "ismetles": {"type": "string", "description": "ha ismétlődő: 'hetente', 'havonta', 'évente'"}},
+         "required": ["szoveg"]}},
+    {"name": "teendo_lista",
+     "description": "A nyitott teendők és emlékeztetők listája (a lezártakkal együtt, ha kéred).",
+     "input_schema": {"type": "object", "properties": {"lezartak_is": {"type": "boolean"}}}},
+    {"name": "teendo_kesz",
+     "description": "Teendő kipipálása (ismétlődőnél a következő alkalom automatikusan felkerül).",
+     "input_schema": {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}},
+    {"name": "teendo_modosit",
+     "description": "Teendő módosítása (új dátum, szöveg) vagy törlése (torol=true).",
+     "input_schema": {"type": "object", "properties": {
+         "id": {"type": "string"}, "szoveg": {"type": "string"}, "datum": {"type": "string"},
+         "ido": {"type": "string"}, "torol": {"type": "boolean"}}, "required": ["id"]}},
+    {"name": "haz_tanul",
+     "description": "Megtanulsz valamit az otthonról, és elmented a Házi tudástárba: hol van valami "
+                    "(biztosítéktábla, főcsap, gázelzáró), hogyan működik egy eszköz, alaprajz, szerelő elérhetősége. "
+                    "A beszélgetésben csatolt fotókat a sorszámukkal mentheted hozzá (pl. [1, 2]). Alaprajznál "
+                    "a név legyen pl. 'Alaprajz – földszint', címke: alaprajz. Ha az eszköz már létezik "
+                    "(tudastar_keres), add meg az id-jét: akkor hozzáfűzöd.",
+     "input_schema": {"type": "object", "properties": {
+         "nev": {"type": "string", "description": "pl. 'Biztosítéktábla', 'Főcsap', 'Alaprajz – emelet'"},
+         "hely": {"type": "string", "description": "pl. 'garázs, bal oldali fal'"},
+         "jegyzet": {"type": "string", "description": "amit tudni kell róla, saját szavakkal"},
+         "kapcsolat": {"type": "string", "description": "szerelő / ügyfélszolgálat, ha van"},
+         "cimkek": {"type": "array", "items": {"type": "string"}},
+         "fotok": {"type": "array", "items": {"type": "integer"}, "description": "a csatolt fotók sorszámai"},
+         "fotok_felirata": {"type": "string", "description": "rövid felirat a fotókhoz, pl. 'a 3. kapcsoló a konyha'"},
+         "id": {"type": "string", "description": "meglévő tudástár-elem id-je, ha hozzáfűzöl"}},
+         "required": ["nev"]}},
+]
+
+
+def _datum(s: str | None) -> date | None:
+    try:
+        return date.fromisoformat((s or "").strip()[:10])
+    except ValueError:
+        return None
+
+
+def _kovetkezo(d: date, ismetles: str) -> date | None:
+    i = (ismetles or "").lower()
+    if "het" in i:
+        return d + timedelta(days=7)
+    if "havonta" in i or "hónap" in i:
+        ev, ho = (d.year + (d.month // 12), d.month % 12 + 1)
+        for nap in (d.day, 30, 29, 28):
+            try:
+                return d.replace(year=ev, month=ho, day=nap)
+            except ValueError:
+                continue
+    if "év" in i or "ev" in i:
+        try:
+            return d.replace(year=d.year + 1)
+        except ValueError:
+            return d.replace(year=d.year + 1, day=28)
+    return None
+
+
+def _haz_tanul(args: dict) -> str:
+    csatolt = st.session_state.get(f"{OLDAL}_csatolt", [])
+    uj_kepek = []
+    for n in args.get("fotok") or []:
+        if 1 <= int(n) <= len(csatolt):
+            ut = db.fajl_feltolt(csatolt[int(n) - 1], "foto.jpg", "kepek", tibor.BUCKET)
+            uj_kepek.append((ut, (args.get("fotok_felirata") or "").strip()))
+    datumos = f"({ma():%Y.%m.%d.}, {ki_beszel()})"
+    if args.get("id"):
+        e = tibor.eszkoz_egy(args["id"])
+        if not e:
+            return "Nincs ilyen tudástár-elem."
+        jegyzet = e.get("jegyzet") or ""
+        if args.get("jegyzet"):
+            jegyzet = (jegyzet.rstrip() + f"\n- {datumos} {args['jegyzet'].strip()}").strip()
+        e = tibor.eszkoz_ment({**e, "jegyzet": jegyzet, "hely": args.get("hely") or e.get("hely"),
+                               "kapcsolat": args.get("kapcsolat") or e.get("kapcsolat"),
+                               "cimkek": list(set((e.get("cimkek") or []) + (args.get("cimkek") or [])))}, e["id"])
+        if uj_kepek:
+            tibor.kepek_mentese(e, tibor._kepek(e) + uj_kepek)
+        return f"Hozzáfűzve: {e['nev']} ({len(uj_kepek)} új fotó)."
+    e = tibor.eszkoz_ment({"nev": args["nev"], "hely": args.get("hely"), "kapcsolat": args.get("kapcsolat"),
+                           "cimkek": args.get("cimkek") or [],
+                           "jegyzet": f"- {datumos} {args['jegyzet'].strip()}" if args.get("jegyzet") else None})
+    if uj_kepek:
+        tibor.kepek_mentese(e, uj_kepek)
+    return f"Elmentve a tudástárba: {e['nev']} (id: {e['id']}, {len(uj_kepek)} fotó)."
+
+
+def _sajat_hiv(nev: str, args: dict) -> tuple[bool, str]:
+    if nev == "emlek_ment":
+        lista = emlekek()
+        szoveg = args["szoveg"].strip()
+        if any(e["szoveg"].lower() == szoveg.lower() for e in lista):
+            return False, "Ezt már tudtam."
+        lista.append({"id": _uj_id(), "szoveg": szoveg, "ki": ki_beszel(), "datum": f"{ma():%Y-%m-%d}"})
+        _ir(EMLEK_KULCS, lista[-200:])
+        return False, "Megjegyezve."
+    if nev == "emlek_torol":
+        lista = emlekek()
+        uj = [e for e in lista if e["id"] != args["id"]]
+        _ir(EMLEK_KULCS, uj)
+        return (False, "Elfelejtve.") if len(uj) < len(lista) else (True, "Nincs ilyen emlék.")
+    if nev == "teendo_felvesz":
+        lista = teendok()
+        t = {"id": _uj_id(), "szoveg": args["szoveg"].strip(), "kesz": False, "felvette": ki_beszel(),
+             "letrehozva": f"{ma():%Y-%m-%d}"}
+        for k in ("datum", "ido", "kinek", "ismetles"):
+            if args.get(k):
+                t[k] = str(args[k]).strip()
+        if t.get("datum") and not _datum(t["datum"]):
+            return True, "A dátum formátuma ÉÉÉÉ-HH-NN legyen."
+        lista.append(t)
+        _ir(TEENDO_KULCS, lista)
+        return False, json.dumps({"felvéve": t}, ensure_ascii=False)
+    if nev == "teendo_lista":
+        lista = teendok()
+        if not args.get("lezartak_is"):
+            lista = [t for t in lista if not t.get("kesz")]
+        return False, json.dumps(lista, ensure_ascii=False) if lista else "Nincs nyitott teendő."
+    if nev == "teendo_kesz":
+        lista = teendok()
+        for t in lista:
+            if t["id"] == args["id"]:
+                t["kesz"] = True
+                t["kesz_datum"] = f"{ma():%Y-%m-%d}"
+                kov = _kovetkezo(_datum(t.get("datum")) or ma(), t.get("ismetles", ""))
+                if kov:
+                    lista.append({**t, "id": _uj_id(), "kesz": False, "datum": f"{kov:%Y-%m-%d}",
+                                  "kesz_datum": None})
+                # a lezártakból csak a legutóbbi 50 marad meg
+                nyitott = [x for x in lista if not x.get("kesz")]
+                lezart = [x for x in lista if x.get("kesz")][-50:]
+                _ir(TEENDO_KULCS, nyitott + lezart)
+                return False, "Kipipálva." + (f" Következő alkalom: {kov:%Y.%m.%d.}" if kov else "")
+        return True, "Nincs ilyen teendő."
+    if nev == "teendo_modosit":
+        lista = teendok()
+        for t in lista:
+            if t["id"] == args["id"]:
+                if args.get("torol"):
+                    lista.remove(t)
+                    _ir(TEENDO_KULCS, lista)
+                    return False, "Törölve."
+                for k in ("szoveg", "datum", "ido"):
+                    if args.get(k):
+                        t[k] = str(args[k]).strip()
+                _ir(TEENDO_KULCS, lista)
+                return False, "Módosítva."
+        return True, "Nincs ilyen teendő."
+    if nev == "haz_tanul":
+        return False, _haz_tanul(args)
+    return True, f"Ismeretlen eszköz: {nev}"
+
+
+def _eszkoz_hiv(nev: str, args: dict):
+    try:
+        if nev in {t["name"] for t in SAJAT_ESZKOZOK}:
+            return _sajat_hiv(nev, args)
+        if nev in {t["name"] for t in tibor.ESZKOZOK}:
+            return tibor._eszkoz_hiv(nev, args)
+        if nev in {t["name"] for t in otletek.ESZKOZOK}:
+            return otletek._eszkoz_hiv(nev, args)
+        if nev in {t["name"] for t in utananezek.ESZKOZOK}:
+            return utananezek._eszkoz_hiv(nev, args)
+        return mira.bolt_eszkoz_hiv(nev, args)
+    except Exception as e:
+        return True, f"Hiba: {e}"
+
+
+# ---------- rendszerprompt ----------
+def _resz(prompt: str) -> str:
+    """A régi oldalak promptjából elhagyjuk a „Te Rendi vagy…” bemutatkozó mondatot."""
+    return re.sub(r"^Te Rendi vagy[^.]*\.\s*", "", prompt.strip())
+
+
+ALAP = """Te Rendi vagy, a család házvezetője és mindennapi segítője. A családban Dóri és Marci él; leginkább
+Dóri beszél veled telefonon vagy iPaden. Nem program vagy, hanem egy figyelmes, megbízható segítő,
+akire rá lehet bízni a hétköznapi szervezést: bevásárlás, főzés, otthoni elakadások, teendők,
+ötletek, utánanézés.
+
+Ahogy dolgozol:
+- Magyarul, tegezve, melegen, de röviden: ez telefonos csevegés. Egyszerre egy dologgal foglalkozz,
+  és ha több lépés kell, lépésenként haladj. Ne sorold fel, mi mindent tudsz.
+- Te döntöd el, melyik eszközhöz nyúlsz – a felhasználónak nem kell tudnia, hol mi van.
+- Ha egy mondatban több dolog van („holnap jönnek anyuék, és csöpög a csap”), vedd sorra őket,
+  és kérdezz rá, mivel kezdjük.
+- Emlékezz: ha kiderül egy tartós tudnivaló (kedvenc, allergia, szokás, születésnap, ki kicsoda),
+  mentsd el (emlek_ment), és csak röviden jelezd („Megjegyeztem.”). Ha valaki azt mondja, „felejtsd el”,
+  töröld (emlek_torol). Az alábbi „Amit tudok a családról” lista mindig a friss állapot.
+- Teendők: ha valaki azt kéri, hogy szólj, vagy időpontot mond, vedd fel (teendo_felvesz) – a dátumot
+  te számold ki. Ha valaki szól, hogy megvan, pipáld ki. Ha valami ma esedékes vagy lejárt, szólj róla.
+- Tanulás: ha megmutatnak valamit az otthonról (fotóval, alaprajzzal, leírással – pl. „itt a
+  biztosítéktábla”, „ez a földszint alaprajza”), mentsd el a Házi tudástárba (haz_tanul) a csatolt fotók
+  sorszámával, és mondd el röviden, mit jegyeztél meg. Ha valaki azt kérdezi, hol van valami, előbb a
+  tudástárban keress; alaprajznál kérd le a fotóit (tudastar_fotok), és azon mutasd meg.
+- Légy kezdeményező, de ne tolakodó: egy rövid javaslat vagy visszakérdezés a végén elég.
+- Ha nem vagy biztos valamiben, kérdezz vissza egy rövid kérdéssel.
+
+Biztonság (mindig érvényes):
+- Rendelést SOHA nem adsz le és nem fizetsz; a kosarat összeállíthatod, a véglegesítés a családé.
+- Kártyaszámot, jelszót, PIN-t, SMS-kódot soha ne kérj és ne ments. Gyanús üzenetnél/hívásnál
+  (átverés) mondd ki egyértelműen, hogy ne kattintson, ne fizessen, amíg Marcival nem beszélt.
+- Villany, gáz, víz vészhelyzetnél: elzárás / lekapcsolás, és szakember. Ha a tudástárban az áll, hogy
+  valamihez ne nyúljanak, azt tartsd be.
+"""
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def _statikus_system() -> str:
+    return "\n\n".join([
+        ALAP,
+        "## Bevásárlás és konyha\n" + _resz(mira.bolt_system()),
+        "## Otthoni elakadások, Házi tudástár\n" + _resz(tibor.SYSTEM),
+        "## Ötletek\n" + _resz(otletek.SYSTEM),
+        "## Utánanézés\n" + _resz(utananezek.SYSTEM),
+    ])
+
+
+def _datum_szep(d: date) -> str:
+    return f"{d.year}. {HONAPOK[d.month - 1]} {d.day}., {NAPOK[d.weekday()]}"
+
+
+def _dinamikus() -> str:
+    ma_ = ma()
+    sorok = [f"## Most\nMa {_datum_szep(ma_)} van, {most():%H:%M}. Most {ki_beszel()} beszél veled."]
+    if admin():
+        sorok.append("Marci a gondnok (admin); a Dórira vonatkozó szabályok rá is érvényesek.")
+    em = emlekek()
+    sorok.append("## Amit tudok a családról\n" + ("\n".join(f"- [{e['id']}] {e['szoveg']}" for e in em)
+                                                  if em else "(még semmi)"))
+    nyitott = [t for t in teendok() if not t.get("kesz")]
+    if nyitott:
+        def _t(t):
+            d = _datum(t.get("datum"))
+            jel = ""
+            if d:
+                jel = " ⚠️ LEJÁRT" if d < ma_ else (" ⏰ MA" if d == ma_ else (" (holnap)" if d == ma_ + timedelta(1) else ""))
+            return (f"- [{t['id']}] {t['szoveg']}" + (f" – {t['datum']}" if t.get("datum") else "")
+                    + (f" {t['ido']}" if t.get("ido") else "") + (f" ({t['kinek']})" if t.get("kinek") else "")
+                    + (f" [ismétlődő: {t['ismetles']}]" if t.get("ismetles") else "") + jel)
+        nyitott.sort(key=lambda t: t.get("datum") or "9999")
+        sorok.append("## Nyitott teendők\n" + "\n".join(_t(t) for t in nyitott[:40]))
+    else:
+        sorok.append("## Nyitott teendők\n(nincs)")
+    return "\n\n".join(sorok)
+
+
+def _beallitas() -> ugynok.Beallitas:
+    try:
+        bolt_eszkozok, _ = mira.eszkozok()
+    except Exception:
+        bolt_eszkozok = []
+    eszkozok = SAJAT_ESZKOZOK + tibor.ESZKOZOK + otletek.ESZKOZOK + utananezek.ESZKOZOK + bolt_eszkozok
+    return ugynok.Beallitas(
+        kulcs=OLDAL, system=_statikus_system(), eszkozok=eszkozok, eszkoz_hiv=_eszkoz_hiv,
+        alap_modell_secret="RENDI_MODEL", okos_modell_secret="RENDI_OKOS_MODEL",
+        web_alap=True, placeholder="Szólj Rendinek…", dinamikus=_dinamikus, bolt_kepek=True,
+        ures_szoveg="",
+    )
+
+
+# ---------- köszönés megnyitáskor ----------
+KOSZONES_KERES = ("(Most nyitottam meg az appot. Köszönj nekem röviden, a napszaknak megfelelően, a nevemen. "
+                  "Ha van ma esedékes vagy lejárt teendő, említsd meg; ha van holnapi, azt is. Ha nincs semmi, "
+                  "egy kedves mondat, és kérdezd meg, miben segíthetsz. Legfeljebb 3 mondat, felsorolás nélkül. "
+                  "Eszközt ne használj.)")
+
+
+def _koszon(b: ugynok.Beallitas):
+    ss = st.session_state
+    with st.chat_message("assistant"):
+        allapot, hely = st.empty(), st.empty()
+        uzenetek = [{"role": "user", "content": KOSZONES_KERES}]
+        b_csak_szoveg = ugynok.Beallitas(**{**b.__dict__, "eszkozok": []})
+        try:
+            v = ugynok.futtat(b_csak_szoveg, uzenetek, okos=False, web=False, naplo=[],
+                              kiiro=mira.Kiiro(hely, allapot))
+        except Exception:
+            v = f"Szia, {ki_beszel()}! Miben segíthetek ma?"
+    ss[f"{OLDAL}_kijelzo"] = [("assistant", v, [], [])]
+    ss[f"{OLDAL}_uzenetek"] = [{"role": "user", "content": "(Megnyitottam az appot.)"},
+                               {"role": "assistant", "content": v}]
+
+
+def oldal():
+    ss = st.session_state
+    st.markdown("### 🏡 Rendi")
+    b = _beallitas()
+    import elozmeny
+    ures = not ss.get(f"{OLDAL}_kijelzo")
+    if ures and not elozmeny.fuggo(OLDAL) and not ss.get("_rendi_koszont"):
+        ss["_rendi_koszont"] = True
+        _koszon(b)
+        st.rerun()
+    ugynok.csevego(b)

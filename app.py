@@ -14,6 +14,7 @@ import elozmeny
 import kepek
 import mira
 import receptek_db
+import rendi
 import otletek
 import tibor
 import utananezek
@@ -587,8 +588,8 @@ def megjelenes_oldal():
 
 # ---------- Navigáció: bal oldali menü, minden funkció külön oldalon ----------
 OLDALAK = {
-    "mira": st.Page(csevegés_oldal, title="Bevásárlás", icon=":material/shopping_cart:", url_path="bevasarlas",
-                    default=True),
+    "rendi": st.Page(rendi.oldal, title="Rendi", icon=":material/cottage:", url_path="rendi", default=True),
+    "mira": st.Page(csevegés_oldal, title="Bevásárlás", icon=":material/shopping_cart:", url_path="bevasarlas"),
     "szakacskonyv": st.Page(szakacskonyv_oldal.oldal, title="Szakácskönyv", icon=":material/menu_book:",
                             url_path="szakacskonyv"),
     "otletek": st.Page(otletek.oldal, title="Ötletek", icon=":material/lightbulb:", url_path="otletek"),
@@ -597,7 +598,8 @@ OLDALAK = {
     "teszt": st.Page(teszt_oldal, title="Kapcsolat teszt", icon=":material/settings_ethernet:", url_path="teszt"),
     "megjelenes": st.Page(megjelenes_oldal, title="Megjelenés", icon=":material/palette:", url_path="megjelenes"),
 }
-FO_OLDALAK = ("mira", "szakacskonyv", "otletek", "tibor", "utana")
+FIOKOK = ("mira", "szakacskonyv", "otletek", "tibor", "utana")
+FO_OLDALAK = ("rendi",) + FIOKOK
 menu = {"": [OLDALAK[k] for k in FO_OLDALAK]}
 if admin():
     menu["Beállítások"] = [OLDALAK["teszt"], OLDALAK["megjelenes"]]
@@ -608,7 +610,9 @@ if (cel := st.session_state.pop("ugras", None)) in OLDALAK:
     st.switch_page(OLDALAK[cel])
 
 fejlec_oldalsav()
-for kulcs in FO_OLDALAK:
+st.sidebar.page_link(OLDALAK["rendi"])
+st.sidebar.caption("Fiókok")
+for kulcs in FIOKOK:
     st.sidebar.page_link(OLDALAK[kulcs])
 if admin():
     st.sidebar.caption("Beállítások")

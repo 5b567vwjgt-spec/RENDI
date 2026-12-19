@@ -171,6 +171,25 @@ def gyorsitott_system(szoveg: str) -> list[dict]:
     return [{"type": "text", "text": szoveg, "cache_control": {"type": "ephemeral"}}]
 
 
+def bolt_eszkoz_hiv(teljes_nev: str, bemenet: dict) -> tuple[bool, str]:
+    """Egy bolt-eszköz (pl. kifli__search_products, konyv__keres) meghívása. Vissza: (hiba?, szöveg)."""
+    try:
+        bolt, nev = boltok.szetbont(teljes_nev)
+        eredeti = next((t for t in _bolt_eszkozei(bolt.kod) if t["name"] == nev), {})
+        van_context = "context" in (eredeti.get("input_schema", {}).get("properties") or {})
+        args = {**bemenet, "context": SEMLEGES_CONTEXT} if van_context else dict(bemenet)
+        hiba, szoveg = bolt.hiv(nev, args)
+    except Exception as e:
+        hiba, szoveg = True, f"Hiba a bolt elérésekor: {boltok.hiba_leiras(e)}"
+    szoveg = szoveg or ""
+    return hiba, (szoveg[:30000] + ("\n…(levágva)" if len(szoveg) > 30000 else "")) or "(üres válasz)"
+
+
+def bolt_system() -> str:
+    """A bolt- és konyharész szabályai + az elérhető boltok listája (a közös Rendinek)."""
+    return _system()
+
+
 def valasz(uzenetek: list[dict], naplo: list[str], kiiro: "Kiiro | None" = None) -> str:
     """Tool-use ciklus. `uzenetek` Claude-formátumú előzmény (helyben bővül), `naplo`-ba az eszközhívások kerülnek."""
     client = anthropic.Anthropic(api_key=st.secrets["ANTHROPIC_API_KEY"])
@@ -213,16 +232,8 @@ def valasz(uzenetek: list[dict], naplo: list[str], kiiro: "Kiiro | None" = None)
             if b.type != "tool_use":
                 continue
             naplo.append(f"🔧 {b.name} {json.dumps(b.input, ensure_ascii=False)}")
-            try:
-                bolt, nev = boltok.szetbont(b.name)
-                eredeti = next((t for t in _bolt_eszkozei(bolt.kod) if t["name"] == nev), {})
-                van_context = "context" in (eredeti.get("input_schema", {}).get("properties") or {})
-                args = {**b.input, "context": SEMLEGES_CONTEXT} if van_context else dict(b.input)
-                hiba, szoveg = bolt.hiv(nev, args)
-            except Exception as e:
-                hiba, szoveg = True, f"Hiba a bolt elérésekor: {boltok.hiba_leiras(e)}"
-            eredmenyek.append({"type": "tool_result", "tool_use_id": b.id,
-                               "content": (szoveg[:30000] + ("\n…(levágva)" if len(szoveg) > 30000 else "")) or "(üres válasz)", "is_error": hiba})
+            hiba, szoveg = bolt_eszkoz_hiv(b.name, b.input)
+            eredmenyek.append({"type": "tool_result", "tool_use_id": b.id, "content": szoveg, "is_error": hiba})
         uzenetek.append({"role": "user", "content": eredmenyek})
 
     return "Elakadtam – túl sok lépés kellett volna. Megfogalmaznád egyszerűbben?"
