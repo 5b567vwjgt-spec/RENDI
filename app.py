@@ -9,6 +9,29 @@ from pathlib import Path
 import streamlit as st
 import streamlit.components.v1 as components
 
+
+def _modulok_frissitese():
+    """Frissítés (git push) után a Streamlit a már betöltött saját modulokat (rendi.py, mira.py…) nem tölti
+    újra, csak az app.py-t – ilyenkor a régi és az új kód keveredne (pl. AttributeError). Ha bármelyik saját
+    .py fájl megváltozott, kidobjuk a régieket a memóriából, és az alábbi importok frissen töltik be őket."""
+    import builtins
+    import sys
+    mappa = Path(__file__).resolve().parent
+    try:
+        verzio = max(f.stat().st_mtime for f in mappa.rglob("*.py"))
+    except ValueError:
+        return
+    if getattr(builtins, "_rendi_kod_verzio", None) == verzio:
+        return
+    for nev, m in list(sys.modules.items()):
+        fajl = getattr(m, "__file__", None)
+        if nev != "__main__" and fajl and Path(fajl).resolve().is_relative_to(mappa):
+            del sys.modules[nev]
+    builtins._rendi_kod_verzio = verzio
+
+
+_modulok_frissitese()
+
 import boltok
 import elozmeny
 import kepek
