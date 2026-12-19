@@ -589,6 +589,7 @@ def megjelenes_oldal():
 # ---------- Navigáció: bal oldali menü, minden funkció külön oldalon ----------
 OLDALAK = {
     "rendi": st.Page(rendi.oldal, title="Rendi", icon=":material/cottage:", url_path="rendi", default=True),
+    "naplok": st.Page(rendi.naplok_oldal, title="Naplók", icon=":material/auto_stories:", url_path="naplok"),
     "mira": st.Page(csevegés_oldal, title="Bevásárlás", icon=":material/shopping_cart:", url_path="bevasarlas"),
     "szakacskonyv": st.Page(szakacskonyv_oldal.oldal, title="Szakácskönyv", icon=":material/menu_book:",
                             url_path="szakacskonyv"),
@@ -598,7 +599,7 @@ OLDALAK = {
     "teszt": st.Page(teszt_oldal, title="Kapcsolat teszt", icon=":material/settings_ethernet:", url_path="teszt"),
     "megjelenes": st.Page(megjelenes_oldal, title="Megjelenés", icon=":material/palette:", url_path="megjelenes"),
 }
-FIOKOK = ("mira", "szakacskonyv", "otletek", "tibor", "utana")
+FIOKOK = ("naplok", "mira", "szakacskonyv", "otletek", "tibor", "utana")
 FO_OLDALAK = ("rendi",) + FIOKOK
 menu = {"": [OLDALAK[k] for k in FO_OLDALAK]}
 if admin():

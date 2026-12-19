@@ -29,6 +29,16 @@ from szerep import admin
 OLDAL = "rendi"
 EMLEK_KULCS = "haz:emlek"
 TEENDO_KULCS = "haz:teendok"
+NAPLO_KULCS = "haz:naplo:"  # + napló neve
+NAPLOK = {
+    "fozes": "🍳 Főzési napló – mit főztünk/ettünk, kinek ízlett, mi volt vele a gond",
+    "haztartas": "🧹 Háztartási napló – mit csináltunk meg a házban és mikor (takarítás, csere, szerviz, javítás)",
+    "vasarlas": "🛒 Vásárlási napló – mit vettünk, mi vált be, mi nem (márka, bolt, minőség)",
+    "csalad": "👨‍👩‍👧 Családi napló – események, vendégség, ajándékok, ki mit kapott, mi volt a program",
+}
+EMLEK_KATEGORIAK = ["étel és ízlés", "egészség, allergia", "szokások, napirend", "emberek, dátumok",
+                    "otthon", "vásárlás", "egyéb"]
+NAPLO_MAX = 500
 NAPOK = ["hétfő", "kedd", "szerda", "csütörtök", "péntek", "szombat", "vasárnap"]
 HONAPOK = ["január", "február", "március", "április", "május", "június", "július", "augusztus",
            "szeptember", "október", "november", "december"]
@@ -69,6 +79,19 @@ def teendok() -> list[dict]:
     return _olvas(TEENDO_KULCS)
 
 
+def naplo(nev: str) -> list[dict]:
+    return _olvas(NAPLO_KULCS + nev)
+
+
+def naplo_ir(nev: str, bejegyzes: dict) -> dict:
+    lista = naplo(nev)
+    b = {"id": _uj_id(), "datum": f"{ma():%Y-%m-%d}", "ki": ki_beszel(), **{k: v for k, v in bejegyzes.items() if v}}
+    lista.append(b)
+    lista.sort(key=lambda x: x.get("datum", ""))
+    _ir(NAPLO_KULCS + nev, lista[-NAPLO_MAX:])
+    return b
+
+
 def _uj_id() -> str:
     return uuid.uuid4().hex[:6]
 
@@ -80,11 +103,34 @@ SAJAT_ESZKOZOK = [
                     "szokások, születésnapok, fontos emberek, ki mit szeret). Akkor használd MAGADTÓL is, ha "
                     "beszélgetés közben ilyen kiderül. Ne ments jelszót, kártyaszámot, kódot.",
      "input_schema": {"type": "object", "properties": {
-         "szoveg": {"type": "string", "description": "rövid, önállóan érthető mondat, pl. 'Dóri nem szereti a koriandert.'"}},
-         "required": ["szoveg"]}},
+         "szoveg": {"type": "string", "description": "rövid, önállóan érthető mondat, pl. 'Dóri nem szereti a koriandert.'"},
+         "kategoria": {"type": "string", "enum": EMLEK_KATEGORIAK}},
+         "required": ["szoveg", "kategoria"]}},
     {"name": "emlek_torol",
      "description": "Egy megjegyzett tudnivaló törlése vagy javítása előtti törlése (pl. 'ezt felejtsd el').",
      "input_schema": {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}},
+    {"name": "naplo_ir",
+     "description": "Bejegyzés a család naplóiba. Írj bele MAGADTÓL is, ha kiderül: mit főztek/ettek és hogy "
+                    "ízlett (fozes), mit csináltak meg a házban (haztartas), mi vált be egy vásárlásnál (vasarlas), "
+                    "családi esemény, vendégség, ajándék (csalad). Ezekből tanulsz: mit szeretnek, mikor volt "
+                    "utoljára valami.",
+     "input_schema": {"type": "object", "properties": {
+         "naplo": {"type": "string", "enum": list(NAPLOK)},
+         "mi": {"type": "string", "description": "pl. 'Lecsó kolbásszal', 'Kazán szűrőcsere', 'Ariel kapszula'"},
+         "megjegyzes": {"type": "string", "description": "hogy sikerült, mi volt a gond, mi vált be"},
+         "ertekeles": {"type": "integer", "description": "1-5, ha kiderül (5 = nagyon ízlett / nagyon bevált)"},
+         "kinek": {"type": "string", "description": "kik ették / kinek szólt, ha számít"},
+         "recept_id": {"type": "string", "description": "ha a saját szakácskönyv receptje volt"},
+         "datum": {"type": "string", "description": "ÉÉÉÉ-HH-NN, ha nem ma történt"}},
+         "required": ["naplo", "mi"]}},
+    {"name": "naplo_olvas",
+     "description": "Keresés a naplókban: pl. mikor főztünk utoljára lecsót, mi ízlett a legjobban, mikor volt "
+                    "utoljára ablakpucolás, mit kapott anyu tavaly születésnapjára.",
+     "input_schema": {"type": "object", "properties": {
+         "naplo": {"type": "string", "enum": list(NAPLOK)},
+         "szoveg": {"type": "string", "description": "keresőszó (üres: a legutóbbiak)"},
+         "napok": {"type": "integer", "description": "csak az utolsó N nap"}},
+         "required": ["naplo"]}},
     {"name": "teendo_felvesz",
      "description": "Teendő vagy emlékeztető felvétele (pl. 'szólj kedden, hogy hívjam a kéményseprőt', "
                     "'csütörtök 16:00 fogorvos'). A dátumot te számold ki a mai napból.",
@@ -186,7 +232,8 @@ def _sajat_hiv(nev: str, args: dict) -> tuple[bool, str]:
         szoveg = args["szoveg"].strip()
         if any(e["szoveg"].lower() == szoveg.lower() for e in lista):
             return False, "Ezt már tudtam."
-        lista.append({"id": _uj_id(), "szoveg": szoveg, "ki": ki_beszel(), "datum": f"{ma():%Y-%m-%d}"})
+        lista.append({"id": _uj_id(), "szoveg": szoveg, "kategoria": args.get("kategoria") or "egyéb",
+                      "ki": ki_beszel(), "datum": f"{ma():%Y-%m-%d}"})
         _ir(EMLEK_KULCS, lista[-200:])
         return False, "Megjegyezve."
     if nev == "emlek_torol":
@@ -194,6 +241,23 @@ def _sajat_hiv(nev: str, args: dict) -> tuple[bool, str]:
         uj = [e for e in lista if e["id"] != args["id"]]
         _ir(EMLEK_KULCS, uj)
         return (False, "Elfelejtve.") if len(uj) < len(lista) else (True, "Nincs ilyen emlék.")
+    if nev == "naplo_ir":
+        if args["naplo"] not in NAPLOK:
+            return True, "Ismeretlen napló."
+        if args.get("datum") and not _datum(args["datum"]):
+            return True, "A dátum formátuma ÉÉÉÉ-HH-NN legyen."
+        b = naplo_ir(args["naplo"], {k: args.get(k) for k in ("mi", "megjegyzes", "ertekeles", "kinek", "recept_id")}
+                     | ({"datum": args["datum"]} if args.get("datum") else {}))
+        return False, "Beírva a naplóba."
+    if nev == "naplo_olvas":
+        lista = naplo(args["naplo"])
+        if args.get("napok"):
+            hatar = f"{ma() - timedelta(days=int(args['napok'])):%Y-%m-%d}"
+            lista = [x for x in lista if x.get("datum", "") >= hatar]
+        if args.get("szoveg"):
+            szavak = [w for w in db.normal(args["szoveg"]).split() if w]
+            lista = [x for x in lista if all(w in db.normal(" ".join(str(v) for v in x.values())) for w in szavak)]
+        return False, json.dumps(lista[-60:], ensure_ascii=False) if lista else "Nincs ilyen bejegyzés."
     if nev == "teendo_felvesz":
         lista = teendok()
         t = {"id": _uj_id(), "szoveg": args["szoveg"].strip(), "kesz": False, "felvette": ki_beszel(),
@@ -217,6 +281,10 @@ def _sajat_hiv(nev: str, args: dict) -> tuple[bool, str]:
             if t["id"] == args["id"]:
                 t["kesz"] = True
                 t["kesz_datum"] = f"{ma():%Y-%m-%d}"
+                try:
+                    naplo_ir("haztartas", {"mi": t["szoveg"], "megjegyzes": "teendő kipipálva"})
+                except Exception:
+                    pass
                 kov = _kovetkezo(_datum(t.get("datum")) or ma(), t.get("ismetles", ""))
                 if kov:
                     lista.append({**t, "id": _uj_id(), "kesz": False, "datum": f"{kov:%Y-%m-%d}",
@@ -281,6 +349,14 @@ Ahogy dolgozol:
 - Emlékezz: ha kiderül egy tartós tudnivaló (kedvenc, allergia, szokás, születésnap, ki kicsoda),
   mentsd el (emlek_ment), és csak röviden jelezd („Megjegyeztem.”). Ha valaki azt mondja, „felejtsd el”,
   töröld (emlek_torol). Az alábbi „Amit tudok a családról” lista mindig a friss állapot.
+- Naplók: a család naplóit (főzés, háztartás, vásárlás, családi események) te vezeted, csendben, a háttérben
+  (naplo_ir). Ha kiderül, mit főztek vagy ettek és hogy ízlett, mit csináltak meg a házban, mi vált be
+  egy vásárlásnál, vagy volt egy családi esemény – írd be, és legfeljebb egy szóval jelezd. Ha főztek, de
+  nem tudod, hogy ízlett, később (pl. másnap a köszönésnél) egy rövid kérdéssel rákérdezhetsz.
+- Illeszkedj: javaslatnál (menü, program, ajándék, bevásárlás) mindig nézd meg az emlékeket és a
+  naplókat. Ami ízlett, azt javasold bátran újra; ami nem vált be, azt kerüld; amit nemrég főztek
+  (kb. egy héten belül), azt ne ismételd, hacsak nem kérik. Ha valamit rég csináltak meg a házban
+  (pl. szűrőcsere), finoman jelezheted.
 - Teendők: ha valaki azt kéri, hogy szólj, vagy időpontot mond, vedd fel (teendo_felvesz) – a dátumot
   te számold ki. Ha valaki szól, hogy megvan, pipáld ki. Ha valami ma esedékes vagy lejárt, szólj róla.
 - Tanulás: ha megmutatnak valamit az otthonról (fotóval, alaprajzzal, leírással – pl. „itt a
@@ -320,8 +396,25 @@ def _dinamikus() -> str:
     if admin():
         sorok.append("Marci a gondnok (admin); a Dórira vonatkozó szabályok rá is érvényesek.")
     em = emlekek()
-    sorok.append("## Amit tudok a családról\n" + ("\n".join(f"- [{e['id']}] {e['szoveg']}" for e in em)
-                                                  if em else "(még semmi)"))
+    if em:
+        csop: dict[str, list[str]] = {}
+        for e in em:
+            csop.setdefault(e.get("kategoria") or "egyéb", []).append(f"- [{e['id']}] {e['szoveg']}")
+        sorok.append("## Amit tudok a családról (családi preferenciák)\n"
+                     + "\n".join(f"### {k}\n" + "\n".join(v) for k, v in csop.items()))
+    else:
+        sorok.append("## Amit tudok a családról\n(még semmi)")
+    hatar = f"{ma_ - timedelta(days=21):%Y-%m-%d}"
+    for nev_, cim in NAPLOK.items():
+        friss = [x for x in naplo(nev_) if x.get("datum", "") >= hatar][-15:]
+        if friss:
+            sorok.append(f"## {cim.split(' – ')[0]} (utolsó 3 hét)\n" + "\n".join(
+                f"- {x.get('datum')}: {x.get('mi')}" + (f" – {x['megjegyzes']}" if x.get("megjegyzes") else "")
+                + (f" ({x['ertekeles']}/5)" if x.get("ertekeles") else "") for x in friss))
+    kedvencek = [x for x in naplo("fozes") if (x.get("ertekeles") or 0) >= 4]
+    if kedvencek:
+        nevek = list(dict.fromkeys(x["mi"] for x in reversed(kedvencek)))[:15]
+        sorok.append("## Bevált ételek (4-5/5)\n" + ", ".join(nevek))
     nyitott = [t for t in teendok() if not t.get("kesz")]
     if nyitott:
         def _t(t):
@@ -387,3 +480,76 @@ def oldal():
         _koszon(b)
         st.rerun()
     ugynok.csevego(b)
+
+
+# ---------- 📓 Naplók oldal: megnézni, kijavítani, törölni ----------
+def _torol_listabol(kulcs: str, bid: str):
+    _ir(kulcs, [x for x in _olvas(kulcs) if x.get("id") != bid])
+
+
+def naplok_oldal():
+    st.markdown("### 📓 Naplók")
+    st.caption("Ezeket Rendi vezeti a beszélgetésekből – ebből tanulja meg, mit szerettek és mi hogyan megy "
+               "nálatok. Itt átnézheted, és törölheted, ami nem stimmel. Új bejegyzést elég Rendinek elmondani.")
+    if not tarolo.aktiv():
+        st.warning("A naplókhoz a Supabase-beállítás kell (SUPABASE_URL, SUPABASE_KEY, MIRA_TITOK).")
+        return
+    fulek = st.tabs(["❤️ Preferenciák", "📋 Teendők"] + [c.split(" – ")[0] for c in NAPLOK.values()])
+
+    with fulek[0]:
+        em = emlekek()
+        if not em:
+            st.info("Még üres. Mondd el Rendinek, pl.: „Anyu laktózérzékeny.”")
+        for kat in EMLEK_KATEGORIAK:
+            sajat = [e for e in em if (e.get("kategoria") or "egyéb") == kat]
+            if not sajat:
+                continue
+            st.markdown(f"**{kat.capitalize()}**")
+            for e in sajat:
+                c1, c2 = st.columns([6, 1], vertical_alignment="center")
+                c1.markdown(f"{e['szoveg']}  \n<small>{e.get('datum', '')} · {e.get('ki', '')}</small>",
+                            unsafe_allow_html=True)
+                if c2.button("🗑", key=f"em_t_{e['id']}", help="Elfelejti"):
+                    _torol_listabol(EMLEK_KULCS, e["id"])
+                    st.rerun()
+
+    with fulek[1]:
+        lista = teendok()
+        nyitott = sorted([t for t in lista if not t.get("kesz")], key=lambda t: t.get("datum") or "9999")
+        if not nyitott:
+            st.info("Nincs nyitott teendő. Pl.: „Szólj kedden, hogy hívjam a kéményseprőt.”")
+        for t in nyitott:
+            c1, c2, c3 = st.columns([6, 1, 1], vertical_alignment="center")
+            d = _datum(t.get("datum"))
+            jel = "⚠️ " if d and d < ma() else ("⏰ " if d == ma() else "")
+            c1.markdown(f"{jel}{t['szoveg']}  \n<small>{t.get('datum', 'nincs dátum')} {t.get('ido', '')}"
+                        f"{' · ' + t['kinek'] if t.get('kinek') else ''}"
+                        f"{' · ' + t['ismetles'] if t.get('ismetles') else ''}</small>", unsafe_allow_html=True)
+            if c2.button("✅", key=f"td_k_{t['id']}", help="Kész"):
+                _sajat_hiv("teendo_kesz", {"id": t["id"]})
+                st.rerun()
+            if c3.button("🗑", key=f"td_t_{t['id']}", help="Törlés"):
+                _torol_listabol(TEENDO_KULCS, t["id"])
+                st.rerun()
+        kesz = [t for t in lista if t.get("kesz")][-15:]
+        if kesz:
+            with st.expander(f"Elvégezve ({len(kesz)})"):
+                for t in reversed(kesz):
+                    st.markdown(f"✔︎ {t['szoveg']} <small>({t.get('kesz_datum', '')})</small>", unsafe_allow_html=True)
+
+    for ful, (nev, cim) in zip(fulek[2:], NAPLOK.items()):
+        with ful:
+            st.caption(cim.split(" – ", 1)[1])
+            lista = list(reversed(naplo(nev)))
+            if not lista:
+                st.info("Még üres – Rendi a beszélgetésekből tölti.")
+            for x in lista[:100]:
+                c1, c2 = st.columns([6, 1], vertical_alignment="center")
+                csillag = " " + "★" * int(x["ertekeles"]) if x.get("ertekeles") else ""
+                c1.markdown(f"**{x.get('mi', '')}**{csillag}  \n"
+                            + (f"{x['megjegyzes']}  \n" if x.get("megjegyzes") else "")
+                            + f"<small>{x.get('datum', '')} · {x.get('ki', '')}"
+                            + (f" · {x['kinek']}" if x.get("kinek") else "") + "</small>", unsafe_allow_html=True)
+                if c2.button("🗑", key=f"n_{nev}_{x['id']}", help="Törlés"):
+                    _torol_listabol(NAPLO_KULCS + nev, x["id"])
+                    st.rerun()
