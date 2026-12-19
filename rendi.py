@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 import streamlit as st
 
 import mira
+import naptar
 import otletek
 import receptek_db as db
 import tarolo
@@ -69,6 +70,8 @@ def _olvas(kulcs: str) -> list[dict]:
 
 def _ir(kulcs: str, lista: list[dict]) -> None:
     tarolo.ir(kulcs, {"lista": lista})
+    if kulcs == TEENDO_KULCS:
+        naptar.frissit(lista)  # az Apple-naptár (előfizetett .ics) frissítése
 
 
 def emlekek() -> list[dict]:
@@ -132,12 +135,19 @@ SAJAT_ESZKOZOK = [
          "napok": {"type": "integer", "description": "csak az utolsó N nap"}},
          "required": ["naplo"]}},
     {"name": "teendo_felvesz",
-     "description": "Teendő vagy emlékeztető felvétele (pl. 'szólj kedden, hogy hívjam a kéményseprőt', "
-                    "'csütörtök 16:00 fogorvos'). A dátumot te számold ki a mai napból.",
+     "description": "Teendő, emlékeztető vagy naptáresemény felvétele (pl. 'szólj kedden, hogy hívjam a "
+                    "kéményseprőt', 'csütörtök 16:00 fogorvos', 'szombaton jönnek anyuék'). A dátumot te számold ki "
+                    "a mai napból. Ami dátumos, az a család Apple-naptárában is megjelenik.",
      "input_schema": {"type": "object", "properties": {
          "szoveg": {"type": "string"},
+         "tipus": {"type": "string", "enum": ["teendo", "esemeny"],
+                   "description": "esemeny: időpont/program (orvos, vendég, születésnap); teendo: megcsinálandó dolog"},
          "datum": {"type": "string", "description": "ÉÉÉÉ-HH-NN, ha van időpontja; különben hagyd üresen"},
          "ido": {"type": "string", "description": "pl. '16:00', ha van"},
+         "hossz_perc": {"type": "integer", "description": "esemény hossza percben (alap: 60)"},
+         "emlekeztet_perc": {"type": "integer", "description": "ennyi perccel előtte szóljon a telefon (alap: 60)"},
+         "helyszin": {"type": "string"},
+         "megjegyzes": {"type": "string"},
          "kinek": {"type": "string", "description": "Dóri, Marci vagy közös"},
          "ismetles": {"type": "string", "description": "ha ismétlődő: 'hetente', 'havonta', 'évente'"}},
          "required": ["szoveg"]}},
@@ -151,7 +161,8 @@ SAJAT_ESZKOZOK = [
      "description": "Teendő módosítása (új dátum, szöveg) vagy törlése (torol=true).",
      "input_schema": {"type": "object", "properties": {
          "id": {"type": "string"}, "szoveg": {"type": "string"}, "datum": {"type": "string"},
-         "ido": {"type": "string"}, "torol": {"type": "boolean"}}, "required": ["id"]}},
+         "ido": {"type": "string"}, "helyszin": {"type": "string"}, "megjegyzes": {"type": "string"},
+         "kinek": {"type": "string"}, "torol": {"type": "boolean"}}, "required": ["id"]}},
     {"name": "haz_tanul",
      "description": "Megtanulsz valamit az otthonról, és elmented a Házi tudástárba: hol van valami "
                     "(biztosítéktábla, főcsap, gázelzáró), hogyan működik egy eszköz, alaprajz, szerelő elérhetősége. "
@@ -262,9 +273,12 @@ def _sajat_hiv(nev: str, args: dict) -> tuple[bool, str]:
         lista = teendok()
         t = {"id": _uj_id(), "szoveg": args["szoveg"].strip(), "kesz": False, "felvette": ki_beszel(),
              "letrehozva": f"{ma():%Y-%m-%d}"}
-        for k in ("datum", "ido", "kinek", "ismetles"):
+        for k in ("tipus", "datum", "ido", "kinek", "ismetles", "helyszin", "megjegyzes"):
             if args.get(k):
                 t[k] = str(args[k]).strip()
+        for k in ("hossz_perc", "emlekeztet_perc"):
+            if args.get(k):
+                t[k] = int(args[k])
         if t.get("datum") and not _datum(t["datum"]):
             return True, "A dátum formátuma ÉÉÉÉ-HH-NN legyen."
         lista.append(t)
@@ -303,9 +317,11 @@ def _sajat_hiv(nev: str, args: dict) -> tuple[bool, str]:
                     lista.remove(t)
                     _ir(TEENDO_KULCS, lista)
                     return False, "Törölve."
-                for k in ("szoveg", "datum", "ido"):
+                for k in ("szoveg", "datum", "ido", "helyszin", "megjegyzes", "kinek"):
                     if args.get(k):
                         t[k] = str(args[k]).strip()
+                if args.get("datum") and not _datum(t["datum"]):
+                    return True, "A dátum formátuma ÉÉÉÉ-HH-NN legyen."
                 _ir(TEENDO_KULCS, lista)
                 return False, "Módosítva."
         return True, "Nincs ilyen teendő."
@@ -357,6 +373,10 @@ Ahogy dolgozol:
   naplókat. Ami ízlett, azt javasold bátran újra; ami nem vált be, azt kerüld; amit nemrég főztek
   (kb. egy héten belül), azt ne ismételd, hacsak nem kérik. Ha valamit rég csináltak meg a házban
   (pl. szűrőcsere), finoman jelezheted.
+- Naptár: az időpontos dolgokat (orvos, vendégség, program, születésnap) eseményként vedd fel
+  (teendo_felvesz, tipus=esemeny, idővel ha van). Minden dátumos tétel megjelenik a család
+  Apple-naptárában is, a telefon emlékeztetőjével. Az Apple-naptárba közvetlenül felvett eseményeket
+  nem látod – ha valaki ilyenre hivatkozik, kérd meg, hogy mondja el neked is.
 - Teendők: ha valaki azt kéri, hogy szólj, vagy időpontot mond, vedd fel (teendo_felvesz) – a dátumot
   te számold ki. Ha valaki szól, hogy megvan, pipáld ki. Ha valami ma esedékes vagy lejárt, szólj róla.
 - Tanulás: ha megmutatnak valamit az otthonról (fotóval, alaprajzzal, leírással – pl. „itt a
@@ -415,18 +435,20 @@ def _dinamikus() -> str:
     if kedvencek:
         nevek = list(dict.fromkeys(x["mi"] for x in reversed(kedvencek)))[:15]
         sorok.append("## Bevált ételek (4-5/5)\n" + ", ".join(nevek))
-    nyitott = [t for t in teendok() if not t.get("kesz")]
+    nyitott = [t for t in teendok() if not t.get("kesz")
+               and not (t.get("tipus") == "esemeny" and (_datum(t.get("datum")) or ma_) < ma_)]
     if nyitott:
         def _t(t):
             d = _datum(t.get("datum"))
             jel = ""
             if d:
                 jel = " ⚠️ LEJÁRT" if d < ma_ else (" ⏰ MA" if d == ma_ else (" (holnap)" if d == ma_ + timedelta(1) else ""))
-            return (f"- [{t['id']}] {t['szoveg']}" + (f" – {t['datum']}" if t.get("datum") else "")
+            return (f"- [{t['id']}] {'📅 ' if t.get('tipus') == 'esemeny' else ''}{t['szoveg']}"
+                    + (f" – {t['datum']}" if t.get("datum") else "")
                     + (f" {t['ido']}" if t.get("ido") else "") + (f" ({t['kinek']})" if t.get("kinek") else "")
                     + (f" [ismétlődő: {t['ismetles']}]" if t.get("ismetles") else "") + jel)
         nyitott.sort(key=lambda t: t.get("datum") or "9999")
-        sorok.append("## Nyitott teendők\n" + "\n".join(_t(t) for t in nyitott[:40]))
+        sorok.append("## Nyitott teendők és közelgő események (📅 = esemény)\n" + "\n".join(_t(t) for t in nyitott[:40]))
     else:
         sorok.append("## Nyitott teendők\n(nincs)")
     return "\n\n".join(sorok)
@@ -553,3 +575,101 @@ def naplok_oldal():
                 if c2.button("🗑", key=f"n_{nev}_{x['id']}", help="Törlés"):
                     _torol_listabol(NAPLO_KULCS + nev, x["id"])
                     st.rerun()
+
+
+# ---------- 📅 Naptár oldal ----------
+def _ido_kulcs(t: dict) -> str:
+    return (t.get("datum") or "9999") + (t.get("ido") or "99:99").zfill(5)
+
+
+def naptar_oldal():
+    st.markdown("### 📅 Naptár")
+    if not tarolo.aktiv():
+        st.warning("A naptárhoz a Supabase-beállítás kell (SUPABASE_URL, SUPABASE_KEY, MIRA_TITOK).")
+        return
+    lista = teendok()
+    ma_ = ma()
+    if not st.session_state.get("_naptar_frissitve"):  # az első megnyitáskor biztosan legyen friss .ics
+        st.session_state["_naptar_frissitve"] = True
+        naptar.frissit(lista)
+
+    with st.expander("➕ Új időpont", expanded=False):
+        with st.form("naptar_uj", clear_on_submit=True):
+            szoveg = st.text_input("Mi lesz?", placeholder="pl. Fogorvos – Dóri")
+            c1, c2 = st.columns(2)
+            nap = c1.date_input("Nap", value=ma_, format="YYYY.MM.DD")
+            ido = c2.text_input("Időpont (nem kötelező)", placeholder="16:00")
+            c3, c4 = st.columns(2)
+            kinek = c3.selectbox("Kinek", ["közös", "Dóri", "Marci"])
+            helyszin = c4.text_input("Helyszín (nem kötelező)")
+            if st.form_submit_button("Mentés", type="primary", use_container_width=True) and szoveg.strip():
+                _sajat_hiv("teendo_felvesz", {"szoveg": szoveg, "tipus": "esemeny", "datum": f"{nap:%Y-%m-%d}",
+                                              "ido": ido, "kinek": kinek, "helyszin": helyszin})
+                st.toast("Bekerült a naptárba")
+                st.rerun()
+    st.caption("Időpontot Rendinek is elég mondani: „csütörtökön 4-kor fogorvos”.")
+
+    datumos = sorted([t for t in lista if t.get("datum") and not (t.get("kesz") and t.get("tipus") != "esemeny")],
+                     key=_ido_kulcs)
+    jovo = [t for t in datumos if _datum(t["datum"]) and _datum(t["datum"]) >= ma_
+            and _datum(t["datum"]) <= ma_ + timedelta(days=60)]
+    lejart = [t for t in datumos if _datum(t["datum"]) and _datum(t["datum"]) < ma_
+              and t.get("tipus") != "esemeny" and not t.get("kesz")]
+    if lejart:
+        st.markdown("**⚠️ Elmaradt teendők**")
+        for t in lejart:
+            c1, c2 = st.columns([6, 1], vertical_alignment="center")
+            c1.markdown(f"{t['szoveg']} <small>({t['datum']})</small>", unsafe_allow_html=True)
+            if c2.button("✅", key=f"nl_k_{t['id']}", help="Kész"):
+                _sajat_hiv("teendo_kesz", {"id": t["id"]})
+                st.rerun()
+    if not jovo:
+        st.info("A következő két hónapban nincs bejegyzés.")
+    aktualis = None
+    for t in jovo:
+        d = _datum(t["datum"])
+        if d != aktualis:
+            aktualis = d
+            cim = "Ma" if d == ma_ else ("Holnap" if d == ma_ + timedelta(1) else "")
+            st.markdown(f"#### {cim + ' · ' if cim else ''}{HONAPOK[d.month - 1].capitalize()} {d.day}., {NAPOK[d.weekday()]}")
+        c1, c2 = st.columns([6, 1], vertical_alignment="center")
+        ikon = "📅" if t.get("tipus") == "esemeny" else "☐"
+        c1.markdown(f"{ikon} {('**' + t['ido'] + '** ') if t.get('ido') else ''}{t['szoveg']}"
+                    + (f"  \n<small>{' · '.join(x for x in (t.get('helyszin'), t.get('kinek')) if x)}</small>"
+                       if t.get("helyszin") or t.get("kinek") else ""), unsafe_allow_html=True)
+        if c2.button("🗑", key=f"nt_{t['id']}", help="Törlés"):
+            _sajat_hiv("teendo_modosit", {"id": t["id"], "torol": True})
+            st.rerun()
+
+    st.divider()
+    with st.expander("📲 Összekötés az iPhone / iPad / Mac naptárával"):
+        try:
+            webcal = naptar.webcal_cim()
+            https = naptar.https_cim()
+        except Exception as e:
+            st.error(f"A naptárlink nem készíthető el: {e}")
+            return
+        if st.session_state.get("_naptar_hiba"):
+            st.warning(f"Az utolsó naptárfrissítés nem sikerült: {st.session_state['_naptar_hiba']}")
+        st.markdown(
+            "Egyszer kell beállítani minden eszközön. Utána minden, ami itt (vagy Rendinél) dátummal szerepel, "
+            "megjelenik az Apple Naptárban **„Rendi – családi naptár”** néven, és a telefon szól előtte.\n\n"
+            "**1.** Nyomd meg a gombot, és a felugró ablakban válaszd a **Feliratkozás** lehetőséget:")
+        st.link_button("📅 Hozzáadás az Apple Naptárhoz", webcal, use_container_width=True)
+        st.markdown(
+            "**2.** Ha nem ugrik fel semmi: iPhone **Beállítások → Naptár → Fiókok → Fiók hozzáadása → Egyéb → "
+            "Előfizetett naptár hozzáadása**, és illeszd be ezt a címet:")
+        st.code(https, language=None)
+        st.markdown(
+            "**3.** Fontos: a feliratkozásnál kapcsold **ki** az **„Értesítések eltávolítása”** (Remove Alerts) "
+            "kapcsolót, különben a telefon nem szól az időpontok előtt.\n\n"
+            "ℹ️ A naptár egyirányú: amit az Apple Naptárban közvetlenül veszel fel, azt Rendi nem látja. "
+            "A link titkos, de aki ismeri, látja a bejegyzéseket – ne oszd meg.")
+        c1, c2 = st.columns(2)
+        if c1.button("🔄 Frissítés most", use_container_width=True):
+            naptar.frissit(teendok())
+            st.toast("Naptár frissítve")
+        if admin() and c2.button("🔑 Új link (a régi megszűnik)", use_container_width=True):
+            naptar.uj_link()
+            naptar.frissit(teendok())
+            st.rerun()
